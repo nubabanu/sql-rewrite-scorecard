@@ -52,3 +52,10 @@ jobs:
             echo "Expected at least 25 theorem axiom reports, got ${THEOREM_COUNT}."
             exit 1
           fi
+
+      - name: Verify SQLite3 oracle against all 10 Lean 4 scorecard rules
+        shell: bash
+        run: |
+          set -euo pipefail
+          python3 --version
+          python3 -m unittest discover -s tests -v

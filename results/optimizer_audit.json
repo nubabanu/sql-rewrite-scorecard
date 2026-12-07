@@ -1,0 +1,3367 @@
+{
+  "environment": {
+    "python": "3.15.2",
+    "sqlite3": "3.54.1",
+    "duckdb": "2.0.1",
+    "sqlglot": "30.38.0",
+    "lean_toolchain": "leanprover/lean4:v4.36.0"
+  },
+  "summary": {
+    "rules_audited": 10,
+    "engine_ground_truth_matches_lean_4": 10,
+    "sqlglot_direct_10_rules_nullable_flips": 0,
+    "sqlglot_boundary_cases_tested": 10,
+    "sqlglot_boundary_silent_flips_duckdb": 8,
+    "sqlglot_boundary_silent_flips_sqlite": 8,
+    "root_cause_location": "sqlglot/optimizer/annotate_types.py:555",
+    "root_cause_summary": "annotate_types sets expr.meta['nonnull'] = True whenever a base table column has nullable=False in the provided schema, without clearing nonnull on the NULL-producing side of LEFT, RIGHT, or FULL OUTER JOINs. Downstream simplify passes (remove_complements, absorb_and_eliminate, _simplify_comparison, and propagate_constants) then execute classical two-valued logic rewrites that silently alter results on unmatched outer-join rows."
+  },
+  "ten_rules": [
+    {
+      "rule": 1,
+      "name": "x NOT IN (SELECT y FROM R) to NOT EXISTS (SELECT 1 FROM R WHERE R.y = x)",
+      "lean_verdict": "Unsound on nullable columns",
+      "lean_theorems": [
+        "rule01_unsound_nullable",
+        "rule01_unsound_outer_null",
+        "rule01_sound_not_null"
+      ],
+      "original_sql": "SELECT l.x FROM l WHERE l.x NOT IN (SELECT r.y FROM r)",
+      "naive_rewrite_sql": "SELECT l.x FROM l WHERE NOT EXISTS (SELECT 1 FROM r WHERE r.y = l.x)",
+      "engine_ground_truth": {
+        "counterexample_subquery_null": {
+          "sqlite_orig": [],
+          "sqlite_naive": [
+            [
+              1
+            ],
+            [
+              3
+            ]
+          ],
+          "sqlite_diverged": true,
+          "duckdb_orig": [],
+          "duckdb_naive": [
+            [
+              1
+            ],
+            [
+              3
+            ]
+          ],
+          "duckdb_diverged": true
+        },
+        "counterexample_outer_null": {
+          "sqlite_orig": [],
+          "sqlite_naive": [
+            [
+              null
+            ]
+          ],
+          "sqlite_diverged": true,
+          "duckdb_orig": [],
+          "duckdb_naive": [
+            [
+              null
+            ]
+          ],
+          "duckdb_diverged": true
+        },
+        "gated_not_null": {
+          "sqlite_orig": [
+            [
+              1
+            ],
+            [
+              3
+            ]
+          ],
+          "sqlite_naive": [
+            [
+              1
+            ],
+            [
+              3
+            ]
+          ],
+          "sqlite_matched": true,
+          "duckdb_orig": [
+            [
+              1
+            ],
+            [
+              3
+            ]
+          ],
+          "duckdb_naive": [
+            [
+              1
+            ],
+            [
+              3
+            ]
+          ],
+          "duckdb_matched": true
+        },
+        "matches_lean_4": true
+      },
+      "sqlglot_audit": {
+        "orig_sqlite_rows": [],
+        "orig_duckdb_rows": [],
+        "optimize_modes": {
+          "schema_free_duckdb": {
+            "dialect": "duckdb",
+            "optimized_sql": "SELECT \"l\".\"x\" AS \"x\" FROM \"l\" AS \"l\" WHERE NOT \"l\".\"x\" IN (SELECT \"r\".\"y\" AS \"y\" FROM \"r\" AS \"r\")",
+            "duckdb_rows": [],
+            "duckdb_preserved": true
+          },
+          "nullable_schema_duckdb": {
+            "dialect": "duckdb",
+            "optimized_sql": "SELECT \"l\".\"x\" AS \"x\" FROM \"l\" AS \"l\" WHERE NOT \"l\".\"x\" IN (SELECT \"r\".\"y\" AS \"y\" FROM \"r\" AS \"r\")",
+            "duckdb_rows": [],
+            "duckdb_preserved": true
+          },
+          "nullable_schema_postgres": {
+            "dialect": "postgres",
+            "optimized_sql": "SELECT \"l\".\"x\" AS \"x\" FROM \"l\" AS \"l\" WHERE NOT \"l\".\"x\" IN (SELECT \"r\".\"y\" AS \"y\" FROM \"r\" AS \"r\")",
+            "duckdb_exec_of_postgres_sql_rows": [],
+            "duckdb_preserved": true
+          },
+          "nullable_schema_sqlite": {
+            "dialect": "sqlite",
+            "optimized_sql": "SELECT \"l\".\"x\" AS \"x\" FROM \"l\" AS \"l\" WHERE NOT \"l\".\"x\" IN (SELECT \"r\".\"y\" AS \"y\" FROM \"r\" AS \"r\")",
+            "sqlite_rows": [],
+            "sqlite_preserved": true
+          },
+          "not_null_schema_duckdb": {
+            "dialect": "duckdb",
+            "optimized_sql": "SELECT \"l\".\"x\" AS \"x\" FROM \"l\" AS \"l\" WHERE NOT \"l\".\"x\" IN (SELECT \"r\".\"y\" AS \"y\" FROM \"r\" AS \"r\")",
+            "duckdb_rows": [],
+            "duckdb_preserved": true,
+            "note": "NOT NULL schema passed against nullable test table only to inspect whether sqlglot transforms the AST under nonnull metadata."
+          },
+          "not_null_schema_postgres": {
+            "dialect": "postgres",
+            "optimized_sql": "SELECT \"l\".\"x\" AS \"x\" FROM \"l\" AS \"l\" WHERE NOT \"l\".\"x\" IN (SELECT \"r\".\"y\" AS \"y\" FROM \"r\" AS \"r\")",
+            "duckdb_exec_of_postgres_sql_rows": [],
+            "duckdb_preserved": true,
+            "note": "NOT NULL schema passed against nullable test table only to inspect whether sqlglot transforms the AST under nonnull metadata."
+          },
+          "not_null_schema_sqlite": {
+            "dialect": "sqlite",
+            "optimized_sql": "SELECT \"l\".\"x\" AS \"x\" FROM \"l\" AS \"l\" WHERE NOT \"l\".\"x\" IN (SELECT \"r\".\"y\" AS \"y\" FROM \"r\" AS \"r\")",
+            "sqlite_rows": [],
+            "sqlite_preserved": true,
+            "note": "NOT NULL schema passed against nullable test table only to inspect whether sqlglot transforms the AST under nonnull metadata."
+          }
+        },
+        "individual_passes": {
+          "qualify": {
+            "sql": "SELECT \"l\".\"x\" AS \"x\" FROM \"l\" AS \"l\" WHERE NOT \"l\".\"x\" IN (SELECT \"r\".\"y\" AS \"y\" FROM \"r\" AS \"r\")",
+            "duckdb_rows": [],
+            "duckdb_preserved": true
+          },
+          "unnest_subqueries": {
+            "sql": "SELECT \"l\".\"x\" AS \"x\" FROM \"l\" AS \"l\" WHERE NOT \"l\".\"x\" IN (SELECT \"r\".\"y\" AS \"y\" FROM \"r\" AS \"r\")",
+            "duckdb_rows": [],
+            "duckdb_preserved": true
+          },
+          "pushdown_predicates": {
+            "sql": "SELECT \"l\".\"x\" AS \"x\" FROM \"l\" AS \"l\" WHERE NOT \"l\".\"x\" IN (SELECT \"r\".\"y\" AS \"y\" FROM \"r\" AS \"r\")",
+            "duckdb_rows": [],
+            "duckdb_preserved": true
+          },
+          "eliminate_subqueries": {
+            "sql": "SELECT \"l\".\"x\" AS \"x\" FROM \"l\" AS \"l\" WHERE NOT \"l\".\"x\" IN (SELECT \"r\".\"y\" AS \"y\" FROM \"r\" AS \"r\")",
+            "duckdb_rows": [],
+            "duckdb_preserved": true
+          },
+          "simplify_default": {
+            "sql": "SELECT \"l\".\"x\" AS \"x\" FROM \"l\" AS \"l\" WHERE NOT \"l\".\"x\" IN (SELECT \"r\".\"y\" AS \"y\" FROM \"r\" AS \"r\")",
+            "duckdb_rows": [],
+            "duckdb_preserved": true
+          },
+          "simplify_coalesce_and_constprop": {
+            "sql": "SELECT \"l\".\"x\" AS \"x\" FROM \"l\" AS \"l\" WHERE NOT \"l\".\"x\" IN (SELECT \"r\".\"y\" AS \"y\" FROM \"r\" AS \"r\")",
+            "duckdb_rows": [],
+            "duckdb_preserved": true
+          }
+        }
+      },
+      "sqlglot_summary": "Preserves semantics: unnest_subqueries leaves NOT IN (SELECT ...) untouched across all schemas and dialects, avoiding the NULL trap."
+    },
+    {
+      "rule": 2,
+      "name": "COUNT(*) to COUNT(col)",
+      "lean_verdict": "Unsound on nullable column",
+      "lean_theorems": [
+        "rule02_unsound_nullable",
+        "rule02_sound_not_null"
+      ],
+      "original_sql": "SELECT COUNT(*) AS c FROM t",
+      "naive_rewrite_sql": "SELECT COUNT(t.col) AS c FROM t",
+      "engine_ground_truth": {
+        "counterexample_nullable": {
+          "sqlite_orig": [
+            [
+              3
+            ]
+          ],
+          "sqlite_naive": [
+            [
+              2
+            ]
+          ],
+          "sqlite_diverged": true,
+          "duckdb_orig": [
+            [
+              3
+            ]
+          ],
+          "duckdb_naive": [
+            [
+              2
+            ]
+          ],
+          "duckdb_diverged": true
+        },
+        "gated_not_null": {
+          "sqlite_orig": [
+            [
+              3
+            ]
+          ],
+          "sqlite_naive": [
+            [
+              3
+            ]
+          ],
+          "sqlite_matched": true,
+          "duckdb_orig": [
+            [
+              3
+            ]
+          ],
+          "duckdb_naive": [
+            [
+              3
+            ]
+          ],
+          "duckdb_matched": true
+        },
+        "matches_lean_4": true
+      },
+      "sqlglot_audit": {
+        "orig_sqlite_rows": [
+          [
+            3
+          ]
+        ],
+        "orig_duckdb_rows": [
+          [
+            3
+          ]
+        ],
+        "optimize_modes": {
+          "schema_free_duckdb": {
+            "dialect": "duckdb",
+            "optimized_sql": "SELECT COUNT(*) AS \"c\" FROM \"t\" AS \"t\"",
+            "duckdb_rows": [
+              [
+                3
+              ]
+            ],
+            "duckdb_preserved": true
+          },
+          "nullable_schema_duckdb": {
+            "dialect": "duckdb",
+            "optimized_sql": "SELECT COUNT(*) AS \"c\" FROM \"t\" AS \"t\"",
+            "duckdb_rows": [
+              [
+                3
+              ]
+            ],
+            "duckdb_preserved": true
+          },
+          "nullable_schema_postgres": {
+            "dialect": "postgres",
+            "optimized_sql": "SELECT COUNT(*) AS \"c\" FROM \"t\" AS \"t\"",
+            "duckdb_exec_of_postgres_sql_rows": [
+              [
+                3
+              ]
+            ],
+            "duckdb_preserved": true
+          },
+          "nullable_schema_sqlite": {
+            "dialect": "sqlite",
+            "optimized_sql": "SELECT COUNT(*) AS \"c\" FROM \"t\" AS \"t\"",
+            "sqlite_rows": [
+              [
+                3
+              ]
+            ],
+            "sqlite_preserved": true
+          },
+          "not_null_schema_duckdb": {
+            "dialect": "duckdb",
+            "optimized_sql": "SELECT COUNT(*) AS \"c\" FROM \"t\" AS \"t\"",
+            "duckdb_rows": [
+              [
+                3
+              ]
+            ],
+            "duckdb_preserved": true,
+            "note": "NOT NULL schema passed against nullable test table only to inspect whether sqlglot transforms the AST under nonnull metadata."
+          },
+          "not_null_schema_postgres": {
+            "dialect": "postgres",
+            "optimized_sql": "SELECT COUNT(*) AS \"c\" FROM \"t\" AS \"t\"",
+            "duckdb_exec_of_postgres_sql_rows": [
+              [
+                3
+              ]
+            ],
+            "duckdb_preserved": true,
+            "note": "NOT NULL schema passed against nullable test table only to inspect whether sqlglot transforms the AST under nonnull metadata."
+          },
+          "not_null_schema_sqlite": {
+            "dialect": "sqlite",
+            "optimized_sql": "SELECT COUNT(*) AS \"c\" FROM \"t\" AS \"t\"",
+            "sqlite_rows": [
+              [
+                3
+              ]
+            ],
+            "sqlite_preserved": true,
+            "note": "NOT NULL schema passed against nullable test table only to inspect whether sqlglot transforms the AST under nonnull metadata."
+          }
+        },
+        "individual_passes": {
+          "qualify": {
+            "sql": "SELECT COUNT(*) AS \"c\" FROM \"t\" AS \"t\"",
+            "duckdb_rows": [
+              [
+                3
+              ]
+            ],
+            "duckdb_preserved": true
+          },
+          "unnest_subqueries": {
+            "sql": "SELECT COUNT(*) AS \"c\" FROM \"t\" AS \"t\"",
+            "duckdb_rows": [
+              [
+                3
+              ]
+            ],
+            "duckdb_preserved": true
+          },
+          "pushdown_predicates": {
+            "sql": "SELECT COUNT(*) AS \"c\" FROM \"t\" AS \"t\"",
+            "duckdb_rows": [
+              [
+                3
+              ]
+            ],
+            "duckdb_preserved": true
+          },
+          "eliminate_subqueries": {
+            "sql": "SELECT COUNT(*) AS \"c\" FROM \"t\" AS \"t\"",
+            "duckdb_rows": [
+              [
+                3
+              ]
+            ],
+            "duckdb_preserved": true
+          },
+          "simplify_default": {
+            "sql": "SELECT COUNT(*) AS \"c\" FROM \"t\" AS \"t\"",
+            "duckdb_rows": [
+              [
+                3
+              ]
+            ],
+            "duckdb_preserved": true
+          },
+          "simplify_coalesce_and_constprop": {
+            "sql": "SELECT COUNT(*) AS \"c\" FROM \"t\" AS \"t\"",
+            "duckdb_rows": [
+              [
+                3
+              ]
+            ],
+            "duckdb_preserved": true
+          }
+        }
+      },
+      "sqlglot_summary": "Preserves semantics: leaves COUNT(*) unchanged."
+    },
+    {
+      "rule": 3,
+      "name": "x <> c to NOT (x = c)",
+      "lean_verdict": "Universally sound (full 3VL)",
+      "lean_theorems": [
+        "rule03_sound_always",
+        "rule03_sound_where"
+      ],
+      "original_sql": "SELECT t.id FROM t WHERE t.x <> t.y",
+      "naive_rewrite_sql": "SELECT t.id FROM t WHERE NOT (t.x = t.y)",
+      "engine_ground_truth": {
+        "full_3vl_select": {
+          "sqlite_orig": [
+            [
+              1,
+              0
+            ],
+            [
+              2,
+              1
+            ],
+            [
+              3,
+              null
+            ],
+            [
+              4,
+              null
+            ],
+            [
+              5,
+              null
+            ]
+          ],
+          "sqlite_naive": [
+            [
+              1,
+              0
+            ],
+            [
+              2,
+              1
+            ],
+            [
+              3,
+              null
+            ],
+            [
+              4,
+              null
+            ],
+            [
+              5,
+              null
+            ]
+          ],
+          "sqlite_matched": true,
+          "duckdb_orig": [
+            [
+              1,
+              false
+            ],
+            [
+              2,
+              true
+            ],
+            [
+              3,
+              null
+            ],
+            [
+              4,
+              null
+            ],
+            [
+              5,
+              null
+            ]
+          ],
+          "duckdb_naive": [
+            [
+              1,
+              false
+            ],
+            [
+              2,
+              true
+            ],
+            [
+              3,
+              null
+            ],
+            [
+              4,
+              null
+            ],
+            [
+              5,
+              null
+            ]
+          ],
+          "duckdb_matched": true
+        },
+        "where_clause": {
+          "sqlite_orig": [
+            [
+              2
+            ]
+          ],
+          "sqlite_naive": [
+            [
+              2
+            ]
+          ],
+          "sqlite_matched": true,
+          "duckdb_orig": [
+            [
+              2
+            ]
+          ],
+          "duckdb_naive": [
+            [
+              2
+            ]
+          ],
+          "duckdb_matched": true
+        },
+        "matches_lean_4": true
+      },
+      "sqlglot_audit": {
+        "orig_sqlite_rows": [
+          [
+            2
+          ]
+        ],
+        "orig_duckdb_rows": [
+          [
+            2
+          ]
+        ],
+        "optimize_modes": {
+          "schema_free_duckdb": {
+            "dialect": "duckdb",
+            "optimized_sql": "SELECT \"t\".\"id\" AS \"id\" FROM \"t\" AS \"t\" WHERE \"t\".\"x\" <> \"t\".\"y\"",
+            "duckdb_rows": [
+              [
+                2
+              ]
+            ],
+            "duckdb_preserved": true
+          },
+          "nullable_schema_duckdb": {
+            "dialect": "duckdb",
+            "optimized_sql": "SELECT \"t\".\"id\" AS \"id\" FROM \"t\" AS \"t\" WHERE \"t\".\"x\" <> \"t\".\"y\"",
+            "duckdb_rows": [
+              [
+                2
+              ]
+            ],
+            "duckdb_preserved": true
+          },
+          "nullable_schema_postgres": {
+            "dialect": "postgres",
+            "optimized_sql": "SELECT \"t\".\"id\" AS \"id\" FROM \"t\" AS \"t\" WHERE \"t\".\"x\" <> \"t\".\"y\"",
+            "duckdb_exec_of_postgres_sql_rows": [
+              [
+                2
+              ]
+            ],
+            "duckdb_preserved": true
+          },
+          "nullable_schema_sqlite": {
+            "dialect": "sqlite",
+            "optimized_sql": "SELECT \"t\".\"id\" AS \"id\" FROM \"t\" AS \"t\" WHERE \"t\".\"x\" <> \"t\".\"y\"",
+            "sqlite_rows": [
+              [
+                2
+              ]
+            ],
+            "sqlite_preserved": true
+          },
+          "not_null_schema_duckdb": {
+            "dialect": "duckdb",
+            "optimized_sql": "SELECT \"t\".\"id\" AS \"id\" FROM \"t\" AS \"t\" WHERE \"t\".\"x\" <> \"t\".\"y\"",
+            "duckdb_rows": [
+              [
+                2
+              ]
+            ],
+            "duckdb_preserved": true,
+            "note": "NOT NULL schema passed against nullable test table only to inspect whether sqlglot transforms the AST under nonnull metadata."
+          },
+          "not_null_schema_postgres": {
+            "dialect": "postgres",
+            "optimized_sql": "SELECT \"t\".\"id\" AS \"id\" FROM \"t\" AS \"t\" WHERE \"t\".\"x\" <> \"t\".\"y\"",
+            "duckdb_exec_of_postgres_sql_rows": [
+              [
+                2
+              ]
+            ],
+            "duckdb_preserved": true,
+            "note": "NOT NULL schema passed against nullable test table only to inspect whether sqlglot transforms the AST under nonnull metadata."
+          },
+          "not_null_schema_sqlite": {
+            "dialect": "sqlite",
+            "optimized_sql": "SELECT \"t\".\"id\" AS \"id\" FROM \"t\" AS \"t\" WHERE \"t\".\"x\" <> \"t\".\"y\"",
+            "sqlite_rows": [
+              [
+                2
+              ]
+            ],
+            "sqlite_preserved": true,
+            "note": "NOT NULL schema passed against nullable test table only to inspect whether sqlglot transforms the AST under nonnull metadata."
+          }
+        },
+        "individual_passes": {
+          "qualify": {
+            "sql": "SELECT \"t\".\"id\" AS \"id\" FROM \"t\" AS \"t\" WHERE NOT (\"t\".\"x\" = \"t\".\"y\")",
+            "duckdb_rows": [
+              [
+                2
+              ]
+            ],
+            "duckdb_preserved": true
+          },
+          "unnest_subqueries": {
+            "sql": "SELECT \"t\".\"id\" AS \"id\" FROM \"t\" AS \"t\" WHERE NOT (\"t\".\"x\" = \"t\".\"y\")",
+            "duckdb_rows": [
+              [
+                2
+              ]
+            ],
+            "duckdb_preserved": true
+          },
+          "pushdown_predicates": {
+            "sql": "SELECT \"t\".\"id\" AS \"id\" FROM \"t\" AS \"t\" WHERE \"t\".\"x\" <> \"t\".\"y\"",
+            "duckdb_rows": [
+              [
+                2
+              ]
+            ],
+            "duckdb_preserved": true
+          },
+          "eliminate_subqueries": {
+            "sql": "SELECT \"t\".\"id\" AS \"id\" FROM \"t\" AS \"t\" WHERE NOT (\"t\".\"x\" = \"t\".\"y\")",
+            "duckdb_rows": [
+              [
+                2
+              ]
+            ],
+            "duckdb_preserved": true
+          },
+          "simplify_default": {
+            "sql": "SELECT \"t\".\"id\" AS \"id\" FROM \"t\" AS \"t\" WHERE \"t\".\"x\" <> \"t\".\"y\"",
+            "duckdb_rows": [
+              [
+                2
+              ]
+            ],
+            "duckdb_preserved": true
+          },
+          "simplify_coalesce_and_constprop": {
+            "sql": "SELECT \"t\".\"id\" AS \"id\" FROM \"t\" AS \"t\" WHERE \"t\".\"x\" <> \"t\".\"y\"",
+            "duckdb_rows": [
+              [
+                2
+              ]
+            ],
+            "duckdb_preserved": true
+          }
+        }
+      },
+      "sqlglot_summary": "Preserves semantics: simplify_not rewrites NOT (x = y) to x <> y, which is universally sound in full 3VL."
+    },
+    {
+      "rule": 4,
+      "name": "WHERE x = c OR x <> c to WHERE TRUE",
+      "lean_verdict": "Unsound on nullable operands",
+      "lean_theorems": [
+        "rule04_unsound_nullable",
+        "rule04_sound_not_null",
+        "rule04_sound_not_null_where"
+      ],
+      "original_sql": "SELECT t.id FROM t WHERE t.x = 5 OR t.x <> 5",
+      "naive_rewrite_sql": "SELECT t.id FROM t WHERE TRUE",
+      "engine_ground_truth": {
+        "counterexample_nullable": {
+          "sqlite_orig": [
+            [
+              1
+            ],
+            [
+              2
+            ]
+          ],
+          "sqlite_naive": [
+            [
+              1
+            ],
+            [
+              2
+            ],
+            [
+              3
+            ]
+          ],
+          "sqlite_diverged": true,
+          "duckdb_orig": [
+            [
+              1
+            ],
+            [
+              2
+            ]
+          ],
+          "duckdb_naive": [
+            [
+              1
+            ],
+            [
+              2
+            ],
+            [
+              3
+            ]
+          ],
+          "duckdb_diverged": true
+        },
+        "gated_not_null": {
+          "sqlite_orig": [
+            [
+              1
+            ],
+            [
+              2
+            ]
+          ],
+          "sqlite_naive": [
+            [
+              1
+            ],
+            [
+              2
+            ]
+          ],
+          "sqlite_matched": true,
+          "duckdb_orig": [
+            [
+              1
+            ],
+            [
+              2
+            ]
+          ],
+          "duckdb_naive": [
+            [
+              1
+            ],
+            [
+              2
+            ]
+          ],
+          "duckdb_matched": true
+        },
+        "matches_lean_4": true
+      },
+      "sqlglot_audit": {
+        "orig_sqlite_rows": [
+          [
+            1
+          ],
+          [
+            2
+          ]
+        ],
+        "orig_duckdb_rows": [
+          [
+            1
+          ],
+          [
+            2
+          ]
+        ],
+        "optimize_modes": {
+          "schema_free_duckdb": {
+            "dialect": "duckdb",
+            "optimized_sql": "SELECT \"t\".\"id\" AS \"id\" FROM \"t\" AS \"t\" WHERE \"t\".\"x\" <> 5 OR \"t\".\"x\" = 5",
+            "duckdb_rows": [
+              [
+                1
+              ],
+              [
+                2
+              ]
+            ],
+            "duckdb_preserved": true
+          },
+          "nullable_schema_duckdb": {
+            "dialect": "duckdb",
+            "optimized_sql": "SELECT \"t\".\"id\" AS \"id\" FROM \"t\" AS \"t\" WHERE \"t\".\"x\" <> 5 OR \"t\".\"x\" = 5",
+            "duckdb_rows": [
+              [
+                1
+              ],
+              [
+                2
+              ]
+            ],
+            "duckdb_preserved": true
+          },
+          "nullable_schema_postgres": {
+            "dialect": "postgres",
+            "optimized_sql": "SELECT \"t\".\"id\" AS \"id\" FROM \"t\" AS \"t\" WHERE \"t\".\"x\" <> 5 OR \"t\".\"x\" = 5",
+            "duckdb_exec_of_postgres_sql_rows": [
+              [
+                1
+              ],
+              [
+                2
+              ]
+            ],
+            "duckdb_preserved": true
+          },
+          "nullable_schema_sqlite": {
+            "dialect": "sqlite",
+            "optimized_sql": "SELECT \"t\".\"id\" AS \"id\" FROM \"t\" AS \"t\" WHERE \"t\".\"x\" <> 5 OR \"t\".\"x\" = 5",
+            "sqlite_rows": [
+              [
+                1
+              ],
+              [
+                2
+              ]
+            ],
+            "sqlite_preserved": true
+          },
+          "not_null_schema_duckdb": {
+            "dialect": "duckdb",
+            "optimized_sql": "SELECT \"t\".\"id\" AS \"id\" FROM \"t\" AS \"t\" WHERE \"t\".\"x\" <> 5 OR \"t\".\"x\" = 5",
+            "duckdb_rows": [
+              [
+                1
+              ],
+              [
+                2
+              ]
+            ],
+            "duckdb_preserved": true,
+            "note": "NOT NULL schema passed against nullable test table only to inspect whether sqlglot transforms the AST under nonnull metadata."
+          },
+          "not_null_schema_postgres": {
+            "dialect": "postgres",
+            "optimized_sql": "SELECT \"t\".\"id\" AS \"id\" FROM \"t\" AS \"t\" WHERE \"t\".\"x\" <> 5 OR \"t\".\"x\" = 5",
+            "duckdb_exec_of_postgres_sql_rows": [
+              [
+                1
+              ],
+              [
+                2
+              ]
+            ],
+            "duckdb_preserved": true,
+            "note": "NOT NULL schema passed against nullable test table only to inspect whether sqlglot transforms the AST under nonnull metadata."
+          },
+          "not_null_schema_sqlite": {
+            "dialect": "sqlite",
+            "optimized_sql": "SELECT \"t\".\"id\" AS \"id\" FROM \"t\" AS \"t\" WHERE \"t\".\"x\" <> 5 OR \"t\".\"x\" = 5",
+            "sqlite_rows": [
+              [
+                1
+              ],
+              [
+                2
+              ]
+            ],
+            "sqlite_preserved": true,
+            "note": "NOT NULL schema passed against nullable test table only to inspect whether sqlglot transforms the AST under nonnull metadata."
+          }
+        },
+        "individual_passes": {
+          "qualify": {
+            "sql": "SELECT \"t\".\"id\" AS \"id\" FROM \"t\" AS \"t\" WHERE \"t\".\"x\" = 5 OR \"t\".\"x\" <> 5",
+            "duckdb_rows": [
+              [
+                1
+              ],
+              [
+                2
+              ]
+            ],
+            "duckdb_preserved": true
+          },
+          "unnest_subqueries": {
+            "sql": "SELECT \"t\".\"id\" AS \"id\" FROM \"t\" AS \"t\" WHERE \"t\".\"x\" = 5 OR \"t\".\"x\" <> 5",
+            "duckdb_rows": [
+              [
+                1
+              ],
+              [
+                2
+              ]
+            ],
+            "duckdb_preserved": true
+          },
+          "pushdown_predicates": {
+            "sql": "SELECT \"t\".\"id\" AS \"id\" FROM \"t\" AS \"t\" WHERE \"t\".\"x\" <> 5 OR \"t\".\"x\" = 5",
+            "duckdb_rows": [
+              [
+                1
+              ],
+              [
+                2
+              ]
+            ],
+            "duckdb_preserved": true
+          },
+          "eliminate_subqueries": {
+            "sql": "SELECT \"t\".\"id\" AS \"id\" FROM \"t\" AS \"t\" WHERE \"t\".\"x\" = 5 OR \"t\".\"x\" <> 5",
+            "duckdb_rows": [
+              [
+                1
+              ],
+              [
+                2
+              ]
+            ],
+            "duckdb_preserved": true
+          },
+          "simplify_default": {
+            "sql": "SELECT \"t\".\"id\" AS \"id\" FROM \"t\" AS \"t\" WHERE \"t\".\"x\" <> 5 OR \"t\".\"x\" = 5",
+            "duckdb_rows": [
+              [
+                1
+              ],
+              [
+                2
+              ]
+            ],
+            "duckdb_preserved": true
+          },
+          "simplify_coalesce_and_constprop": {
+            "sql": "SELECT \"t\".\"id\" AS \"id\" FROM \"t\" AS \"t\" WHERE \"t\".\"x\" <> 5 OR \"t\".\"x\" = 5",
+            "duckdb_rows": [
+              [
+                1
+              ],
+              [
+                2
+              ]
+            ],
+            "duckdb_preserved": true
+          }
+        }
+      },
+      "sqlglot_summary": "Preserves semantics on direct single-table queries: keeps t.x <> 5 OR t.x = 5 intact on nullable schemas. Note: for boolean NOT NULL columns (flag OR NOT flag), remove_complements reduces to TRUE, which breaks across outer joins (see boundary audit)."
+    },
+    {
+      "rule": 5,
+      "name": "LEFT JOIN R ON L.k = R.k WHERE R.val = c to LEFT JOIN R ON L.k = R.k AND R.val = c",
+      "lean_verdict": "Unsound on outer joins",
+      "lean_theorems": [
+        "rule05_unsound_outer_join",
+        "rule05_sound_when_total"
+      ],
+      "original_sql": "SELECT l.id, r.val FROM l LEFT JOIN r ON l.k = r.k WHERE r.val = 99",
+      "naive_rewrite_sql": "SELECT l.id, r.val FROM l LEFT JOIN r ON l.k = r.k AND r.val = 99",
+      "engine_ground_truth": {
+        "counterexample_outer_join": {
+          "sqlite_orig": [
+            [
+              1,
+              99
+            ]
+          ],
+          "sqlite_naive": [
+            [
+              1,
+              99
+            ],
+            [
+              2,
+              null
+            ]
+          ],
+          "sqlite_diverged": true,
+          "duckdb_orig": [
+            [
+              1,
+              99
+            ]
+          ],
+          "duckdb_naive": [
+            [
+              1,
+              99
+            ],
+            [
+              2,
+              null
+            ]
+          ],
+          "duckdb_diverged": true
+        },
+        "gated_total_match": {
+          "sqlite_orig": [
+            [
+              1,
+              99
+            ],
+            [
+              2,
+              99
+            ]
+          ],
+          "sqlite_naive": [
+            [
+              1,
+              99
+            ],
+            [
+              2,
+              99
+            ]
+          ],
+          "sqlite_matched": true,
+          "duckdb_orig": [
+            [
+              1,
+              99
+            ],
+            [
+              2,
+              99
+            ]
+          ],
+          "duckdb_naive": [
+            [
+              1,
+              99
+            ],
+            [
+              2,
+              99
+            ]
+          ],
+          "duckdb_matched": true
+        },
+        "matches_lean_4": true
+      },
+      "sqlglot_audit": {
+        "orig_sqlite_rows": [
+          [
+            1,
+            99
+          ]
+        ],
+        "orig_duckdb_rows": [
+          [
+            1,
+            99
+          ]
+        ],
+        "optimize_modes": {
+          "schema_free_duckdb": {
+            "dialect": "duckdb",
+            "optimized_sql": "SELECT \"l\".\"id\" AS \"id\", \"r\".\"val\" AS \"val\" FROM \"l\" AS \"l\" LEFT JOIN \"r\" AS \"r\" ON \"l\".\"k\" = \"r\".\"k\" WHERE \"r\".\"val\" = 99",
+            "duckdb_rows": [
+              [
+                1,
+                99
+              ]
+            ],
+            "duckdb_preserved": true
+          },
+          "nullable_schema_duckdb": {
+            "dialect": "duckdb",
+            "optimized_sql": "SELECT \"l\".\"id\" AS \"id\", \"r\".\"val\" AS \"val\" FROM \"l\" AS \"l\" LEFT JOIN \"r\" AS \"r\" ON \"l\".\"k\" = \"r\".\"k\" WHERE \"r\".\"val\" = 99",
+            "duckdb_rows": [
+              [
+                1,
+                99
+              ]
+            ],
+            "duckdb_preserved": true
+          },
+          "nullable_schema_postgres": {
+            "dialect": "postgres",
+            "optimized_sql": "SELECT \"l\".\"id\" AS \"id\", \"r\".\"val\" AS \"val\" FROM \"l\" AS \"l\" LEFT JOIN \"r\" AS \"r\" ON \"l\".\"k\" = \"r\".\"k\" WHERE \"r\".\"val\" = 99",
+            "duckdb_exec_of_postgres_sql_rows": [
+              [
+                1,
+                99
+              ]
+            ],
+            "duckdb_preserved": true
+          },
+          "nullable_schema_sqlite": {
+            "dialect": "sqlite",
+            "optimized_sql": "SELECT \"l\".\"id\" AS \"id\", \"r\".\"val\" AS \"val\" FROM \"l\" AS \"l\" LEFT JOIN \"r\" AS \"r\" ON \"l\".\"k\" = \"r\".\"k\" WHERE \"r\".\"val\" = 99",
+            "sqlite_rows": [
+              [
+                1,
+                99
+              ]
+            ],
+            "sqlite_preserved": true
+          },
+          "not_null_schema_duckdb": {
+            "dialect": "duckdb",
+            "optimized_sql": "SELECT \"l\".\"id\" AS \"id\", \"r\".\"val\" AS \"val\" FROM \"l\" AS \"l\" LEFT JOIN \"r\" AS \"r\" ON \"l\".\"k\" = \"r\".\"k\" WHERE \"r\".\"val\" = 99",
+            "duckdb_rows": [
+              [
+                1,
+                99
+              ]
+            ],
+            "duckdb_preserved": true,
+            "note": "NOT NULL schema passed against nullable test table only to inspect whether sqlglot transforms the AST under nonnull metadata."
+          },
+          "not_null_schema_postgres": {
+            "dialect": "postgres",
+            "optimized_sql": "SELECT \"l\".\"id\" AS \"id\", \"r\".\"val\" AS \"val\" FROM \"l\" AS \"l\" LEFT JOIN \"r\" AS \"r\" ON \"l\".\"k\" = \"r\".\"k\" WHERE \"r\".\"val\" = 99",
+            "duckdb_exec_of_postgres_sql_rows": [
+              [
+                1,
+                99
+              ]
+            ],
+            "duckdb_preserved": true,
+            "note": "NOT NULL schema passed against nullable test table only to inspect whether sqlglot transforms the AST under nonnull metadata."
+          },
+          "not_null_schema_sqlite": {
+            "dialect": "sqlite",
+            "optimized_sql": "SELECT \"l\".\"id\" AS \"id\", \"r\".\"val\" AS \"val\" FROM \"l\" AS \"l\" LEFT JOIN \"r\" AS \"r\" ON \"l\".\"k\" = \"r\".\"k\" WHERE \"r\".\"val\" = 99",
+            "sqlite_rows": [
+              [
+                1,
+                99
+              ]
+            ],
+            "sqlite_preserved": true,
+            "note": "NOT NULL schema passed against nullable test table only to inspect whether sqlglot transforms the AST under nonnull metadata."
+          }
+        },
+        "individual_passes": {
+          "qualify": {
+            "sql": "SELECT \"l\".\"id\" AS \"id\", \"r\".\"val\" AS \"val\" FROM \"l\" AS \"l\" LEFT JOIN \"r\" AS \"r\" ON \"l\".\"k\" = \"r\".\"k\" WHERE \"r\".\"val\" = 99",
+            "duckdb_rows": [
+              [
+                1,
+                99
+              ]
+            ],
+            "duckdb_preserved": true
+          },
+          "unnest_subqueries": {
+            "sql": "SELECT \"l\".\"id\" AS \"id\", \"r\".\"val\" AS \"val\" FROM \"l\" AS \"l\" LEFT JOIN \"r\" AS \"r\" ON \"l\".\"k\" = \"r\".\"k\" WHERE \"r\".\"val\" = 99",
+            "duckdb_rows": [
+              [
+                1,
+                99
+              ]
+            ],
+            "duckdb_preserved": true
+          },
+          "pushdown_predicates": {
+            "sql": "SELECT \"l\".\"id\" AS \"id\", \"r\".\"val\" AS \"val\" FROM \"l\" AS \"l\" LEFT JOIN \"r\" AS \"r\" ON \"l\".\"k\" = \"r\".\"k\" WHERE \"r\".\"val\" = 99",
+            "duckdb_rows": [
+              [
+                1,
+                99
+              ]
+            ],
+            "duckdb_preserved": true
+          },
+          "eliminate_subqueries": {
+            "sql": "SELECT \"l\".\"id\" AS \"id\", \"r\".\"val\" AS \"val\" FROM \"l\" AS \"l\" LEFT JOIN \"r\" AS \"r\" ON \"l\".\"k\" = \"r\".\"k\" WHERE \"r\".\"val\" = 99",
+            "duckdb_rows": [
+              [
+                1,
+                99
+              ]
+            ],
+            "duckdb_preserved": true
+          },
+          "simplify_default": {
+            "sql": "SELECT \"l\".\"id\" AS \"id\", \"r\".\"val\" AS \"val\" FROM \"l\" AS \"l\" LEFT JOIN \"r\" AS \"r\" ON \"l\".\"k\" = \"r\".\"k\" WHERE \"r\".\"val\" = 99",
+            "duckdb_rows": [
+              [
+                1,
+                99
+              ]
+            ],
+            "duckdb_preserved": true
+          },
+          "simplify_coalesce_and_constprop": {
+            "sql": "SELECT \"l\".\"id\" AS \"id\", \"r\".\"val\" AS \"val\" FROM \"l\" AS \"l\" LEFT JOIN \"r\" AS \"r\" ON \"l\".\"k\" = \"r\".\"k\" WHERE \"r\".\"val\" = 99",
+            "duckdb_rows": [
+              [
+                1,
+                99
+              ]
+            ],
+            "duckdb_preserved": true
+          }
+        }
+      },
+      "sqlglot_summary": "Preserves semantics: pushdown_predicates keeps WHERE r.val = 99 outside the LEFT JOIN ON clause."
+    },
+    {
+      "rule": 6,
+      "name": "WHERE x IN (a, NULL) to WHERE x = a",
+      "lean_verdict": "Sound in WHERE only (unsound as raw 3VL expression)",
+      "lean_theorems": [
+        "rule06_sound_in_where",
+        "rule06_unsound_as_3vl"
+      ],
+      "original_sql": "SELECT t.id FROM t WHERE t.x IN (2, NULL)",
+      "naive_rewrite_sql": "SELECT t.id FROM t WHERE t.x = 2",
+      "engine_ground_truth": {
+        "positive_where_clause": {
+          "sqlite_orig": [
+            [
+              2
+            ]
+          ],
+          "sqlite_naive": [
+            [
+              2
+            ]
+          ],
+          "sqlite_matched": true,
+          "duckdb_orig": [
+            [
+              2
+            ]
+          ],
+          "duckdb_naive": [
+            [
+              2
+            ]
+          ],
+          "duckdb_matched": true
+        },
+        "raw_3vl_select_diverges": {
+          "sqlite_orig": [
+            [
+              1,
+              null
+            ],
+            [
+              2,
+              1
+            ],
+            [
+              3,
+              null
+            ]
+          ],
+          "sqlite_naive": [
+            [
+              1,
+              0
+            ],
+            [
+              2,
+              1
+            ],
+            [
+              3,
+              null
+            ]
+          ],
+          "sqlite_diverged": true,
+          "duckdb_orig": [
+            [
+              1,
+              null
+            ],
+            [
+              2,
+              true
+            ],
+            [
+              3,
+              null
+            ]
+          ],
+          "duckdb_naive": [
+            [
+              1,
+              false
+            ],
+            [
+              2,
+              true
+            ],
+            [
+              3,
+              null
+            ]
+          ],
+          "duckdb_diverged": true
+        },
+        "matches_lean_4": true
+      },
+      "sqlglot_audit": {
+        "orig_sqlite_rows": [
+          [
+            2
+          ]
+        ],
+        "orig_duckdb_rows": [
+          [
+            2
+          ]
+        ],
+        "optimize_modes": {
+          "schema_free_duckdb": {
+            "dialect": "duckdb",
+            "optimized_sql": "SELECT \"t\".\"id\" AS \"id\" FROM \"t\" AS \"t\" WHERE \"t\".\"x\" IN (2, NULL)",
+            "duckdb_rows": [
+              [
+                2
+              ]
+            ],
+            "duckdb_preserved": true
+          },
+          "nullable_schema_duckdb": {
+            "dialect": "duckdb",
+            "optimized_sql": "SELECT \"t\".\"id\" AS \"id\" FROM \"t\" AS \"t\" WHERE \"t\".\"x\" IN (2, NULL)",
+            "duckdb_rows": [
+              [
+                2
+              ]
+            ],
+            "duckdb_preserved": true
+          },
+          "nullable_schema_postgres": {
+            "dialect": "postgres",
+            "optimized_sql": "SELECT \"t\".\"id\" AS \"id\" FROM \"t\" AS \"t\" WHERE \"t\".\"x\" IN (2, NULL)",
+            "duckdb_exec_of_postgres_sql_rows": [
+              [
+                2
+              ]
+            ],
+            "duckdb_preserved": true
+          },
+          "nullable_schema_sqlite": {
+            "dialect": "sqlite",
+            "optimized_sql": "SELECT \"t\".\"id\" AS \"id\" FROM \"t\" AS \"t\" WHERE \"t\".\"x\" IN (2, NULL)",
+            "sqlite_rows": [
+              [
+                2
+              ]
+            ],
+            "sqlite_preserved": true
+          },
+          "not_null_schema_duckdb": {
+            "dialect": "duckdb",
+            "optimized_sql": "SELECT \"t\".\"id\" AS \"id\" FROM \"t\" AS \"t\" WHERE \"t\".\"x\" IN (2, NULL)",
+            "duckdb_rows": [
+              [
+                2
+              ]
+            ],
+            "duckdb_preserved": true,
+            "note": "NOT NULL schema passed against nullable test table only to inspect whether sqlglot transforms the AST under nonnull metadata."
+          },
+          "not_null_schema_postgres": {
+            "dialect": "postgres",
+            "optimized_sql": "SELECT \"t\".\"id\" AS \"id\" FROM \"t\" AS \"t\" WHERE \"t\".\"x\" IN (2, NULL)",
+            "duckdb_exec_of_postgres_sql_rows": [
+              [
+                2
+              ]
+            ],
+            "duckdb_preserved": true,
+            "note": "NOT NULL schema passed against nullable test table only to inspect whether sqlglot transforms the AST under nonnull metadata."
+          },
+          "not_null_schema_sqlite": {
+            "dialect": "sqlite",
+            "optimized_sql": "SELECT \"t\".\"id\" AS \"id\" FROM \"t\" AS \"t\" WHERE \"t\".\"x\" IN (2, NULL)",
+            "sqlite_rows": [
+              [
+                2
+              ]
+            ],
+            "sqlite_preserved": true,
+            "note": "NOT NULL schema passed against nullable test table only to inspect whether sqlglot transforms the AST under nonnull metadata."
+          }
+        },
+        "individual_passes": {
+          "qualify": {
+            "sql": "SELECT \"t\".\"id\" AS \"id\" FROM \"t\" AS \"t\" WHERE \"t\".\"x\" IN (2, NULL)",
+            "duckdb_rows": [
+              [
+                2
+              ]
+            ],
+            "duckdb_preserved": true
+          },
+          "unnest_subqueries": {
+            "sql": "SELECT \"t\".\"id\" AS \"id\" FROM \"t\" AS \"t\" WHERE \"t\".\"x\" IN (2, NULL)",
+            "duckdb_rows": [
+              [
+                2
+              ]
+            ],
+            "duckdb_preserved": true
+          },
+          "pushdown_predicates": {
+            "sql": "SELECT \"t\".\"id\" AS \"id\" FROM \"t\" AS \"t\" WHERE \"t\".\"x\" IN (2, NULL)",
+            "duckdb_rows": [
+              [
+                2
+              ]
+            ],
+            "duckdb_preserved": true
+          },
+          "eliminate_subqueries": {
+            "sql": "SELECT \"t\".\"id\" AS \"id\" FROM \"t\" AS \"t\" WHERE \"t\".\"x\" IN (2, NULL)",
+            "duckdb_rows": [
+              [
+                2
+              ]
+            ],
+            "duckdb_preserved": true
+          },
+          "simplify_default": {
+            "sql": "SELECT \"t\".\"id\" AS \"id\" FROM \"t\" AS \"t\" WHERE \"t\".\"x\" IN (2, NULL)",
+            "duckdb_rows": [
+              [
+                2
+              ]
+            ],
+            "duckdb_preserved": true
+          },
+          "simplify_coalesce_and_constprop": {
+            "sql": "SELECT \"t\".\"id\" AS \"id\" FROM \"t\" AS \"t\" WHERE \"t\".\"x\" IN (2, NULL)",
+            "duckdb_rows": [
+              [
+                2
+              ]
+            ],
+            "duckdb_preserved": true
+          }
+        }
+      },
+      "sqlglot_summary": "Preserves semantics: leaves t.x IN (2, NULL) unchanged in both WHERE and SELECT positions."
+    },
+    {
+      "rule": 7,
+      "name": "WHERE x NOT IN (a, NULL) to WHERE x <> a",
+      "lean_verdict": "Unsound (with NULL in list, NOT IN drops every row)",
+      "lean_theorems": [
+        "rule07_not_in_with_null_always_false",
+        "rule07_unsound_nullable",
+        "rule07_sound_without_null"
+      ],
+      "original_sql": "SELECT t.id FROM t WHERE t.x NOT IN (2, NULL)",
+      "naive_rewrite_sql": "SELECT t.id FROM t WHERE t.x <> 2",
+      "engine_ground_truth": {
+        "counterexample_with_null_in_list": {
+          "sqlite_orig": [],
+          "sqlite_naive": [
+            [
+              1
+            ]
+          ],
+          "sqlite_diverged": true,
+          "duckdb_orig": [],
+          "duckdb_naive": [
+            [
+              1
+            ]
+          ],
+          "duckdb_diverged": true
+        },
+        "gated_no_null_in_list": {
+          "sqlite_orig": [
+            [
+              1
+            ]
+          ],
+          "sqlite_naive": [
+            [
+              1
+            ]
+          ],
+          "sqlite_matched": true,
+          "duckdb_orig": [
+            [
+              1
+            ]
+          ],
+          "duckdb_naive": [
+            [
+              1
+            ]
+          ],
+          "duckdb_matched": true
+        },
+        "matches_lean_4": true
+      },
+      "sqlglot_audit": {
+        "orig_sqlite_rows": [],
+        "orig_duckdb_rows": [],
+        "optimize_modes": {
+          "schema_free_duckdb": {
+            "dialect": "duckdb",
+            "optimized_sql": "SELECT \"t\".\"id\" AS \"id\" FROM \"t\" AS \"t\" WHERE NOT \"t\".\"x\" IN (2, NULL)",
+            "duckdb_rows": [],
+            "duckdb_preserved": true
+          },
+          "nullable_schema_duckdb": {
+            "dialect": "duckdb",
+            "optimized_sql": "SELECT \"t\".\"id\" AS \"id\" FROM \"t\" AS \"t\" WHERE NOT \"t\".\"x\" IN (2, NULL)",
+            "duckdb_rows": [],
+            "duckdb_preserved": true
+          },
+          "nullable_schema_postgres": {
+            "dialect": "postgres",
+            "optimized_sql": "SELECT \"t\".\"id\" AS \"id\" FROM \"t\" AS \"t\" WHERE NOT \"t\".\"x\" IN (2, NULL)",
+            "duckdb_exec_of_postgres_sql_rows": [],
+            "duckdb_preserved": true
+          },
+          "nullable_schema_sqlite": {
+            "dialect": "sqlite",
+            "optimized_sql": "SELECT \"t\".\"id\" AS \"id\" FROM \"t\" AS \"t\" WHERE NOT \"t\".\"x\" IN (2, NULL)",
+            "sqlite_rows": [],
+            "sqlite_preserved": true
+          },
+          "not_null_schema_duckdb": {
+            "dialect": "duckdb",
+            "optimized_sql": "SELECT \"t\".\"id\" AS \"id\" FROM \"t\" AS \"t\" WHERE NOT \"t\".\"x\" IN (2, NULL)",
+            "duckdb_rows": [],
+            "duckdb_preserved": true,
+            "note": "NOT NULL schema passed against nullable test table only to inspect whether sqlglot transforms the AST under nonnull metadata."
+          },
+          "not_null_schema_postgres": {
+            "dialect": "postgres",
+            "optimized_sql": "SELECT \"t\".\"id\" AS \"id\" FROM \"t\" AS \"t\" WHERE NOT \"t\".\"x\" IN (2, NULL)",
+            "duckdb_exec_of_postgres_sql_rows": [],
+            "duckdb_preserved": true,
+            "note": "NOT NULL schema passed against nullable test table only to inspect whether sqlglot transforms the AST under nonnull metadata."
+          },
+          "not_null_schema_sqlite": {
+            "dialect": "sqlite",
+            "optimized_sql": "SELECT \"t\".\"id\" AS \"id\" FROM \"t\" AS \"t\" WHERE NOT \"t\".\"x\" IN (2, NULL)",
+            "sqlite_rows": [],
+            "sqlite_preserved": true,
+            "note": "NOT NULL schema passed against nullable test table only to inspect whether sqlglot transforms the AST under nonnull metadata."
+          }
+        },
+        "individual_passes": {
+          "qualify": {
+            "sql": "SELECT \"t\".\"id\" AS \"id\" FROM \"t\" AS \"t\" WHERE NOT \"t\".\"x\" IN (2, NULL)",
+            "duckdb_rows": [],
+            "duckdb_preserved": true
+          },
+          "unnest_subqueries": {
+            "sql": "SELECT \"t\".\"id\" AS \"id\" FROM \"t\" AS \"t\" WHERE NOT \"t\".\"x\" IN (2, NULL)",
+            "duckdb_rows": [],
+            "duckdb_preserved": true
+          },
+          "pushdown_predicates": {
+            "sql": "SELECT \"t\".\"id\" AS \"id\" FROM \"t\" AS \"t\" WHERE NOT \"t\".\"x\" IN (2, NULL)",
+            "duckdb_rows": [],
+            "duckdb_preserved": true
+          },
+          "eliminate_subqueries": {
+            "sql": "SELECT \"t\".\"id\" AS \"id\" FROM \"t\" AS \"t\" WHERE NOT \"t\".\"x\" IN (2, NULL)",
+            "duckdb_rows": [],
+            "duckdb_preserved": true
+          },
+          "simplify_default": {
+            "sql": "SELECT \"t\".\"id\" AS \"id\" FROM \"t\" AS \"t\" WHERE NOT \"t\".\"x\" IN (2, NULL)",
+            "duckdb_rows": [],
+            "duckdb_preserved": true
+          },
+          "simplify_coalesce_and_constprop": {
+            "sql": "SELECT \"t\".\"id\" AS \"id\" FROM \"t\" AS \"t\" WHERE NOT \"t\".\"x\" IN (2, NULL)",
+            "duckdb_rows": [],
+            "duckdb_preserved": true
+          }
+        }
+      },
+      "sqlglot_summary": "Preserves semantics: normalizes syntax to NOT t.x IN (2, NULL) without dropping NULL from the list."
+    },
+    {
+      "rule": 8,
+      "name": "x BETWEEN a AND b to NOT (x < a OR x > b)",
+      "lean_verdict": "Universally sound (full 3VL)",
+      "lean_theorems": [
+        "rule08_sound_always",
+        "rule08_sound_where"
+      ],
+      "original_sql": "SELECT t.id FROM t WHERE t.x BETWEEN t.a AND t.b",
+      "naive_rewrite_sql": "SELECT t.id FROM t WHERE NOT (t.x < t.a OR t.x > t.b)",
+      "engine_ground_truth": {
+        "full_3vl_select": {
+          "sqlite_orig": [
+            [
+              1,
+              1
+            ],
+            [
+              2,
+              0
+            ],
+            [
+              3,
+              0
+            ],
+            [
+              4,
+              null
+            ],
+            [
+              5,
+              null
+            ],
+            [
+              6,
+              null
+            ],
+            [
+              7,
+              null
+            ]
+          ],
+          "sqlite_naive": [
+            [
+              1,
+              1
+            ],
+            [
+              2,
+              0
+            ],
+            [
+              3,
+              0
+            ],
+            [
+              4,
+              null
+            ],
+            [
+              5,
+              null
+            ],
+            [
+              6,
+              null
+            ],
+            [
+              7,
+              null
+            ]
+          ],
+          "sqlite_matched": true,
+          "duckdb_orig": [
+            [
+              1,
+              true
+            ],
+            [
+              2,
+              false
+            ],
+            [
+              3,
+              false
+            ],
+            [
+              4,
+              null
+            ],
+            [
+              5,
+              null
+            ],
+            [
+              6,
+              null
+            ],
+            [
+              7,
+              null
+            ]
+          ],
+          "duckdb_naive": [
+            [
+              1,
+              true
+            ],
+            [
+              2,
+              false
+            ],
+            [
+              3,
+              false
+            ],
+            [
+              4,
+              null
+            ],
+            [
+              5,
+              null
+            ],
+            [
+              6,
+              null
+            ],
+            [
+              7,
+              null
+            ]
+          ],
+          "duckdb_matched": true
+        },
+        "where_clause": {
+          "sqlite_orig": [
+            [
+              1
+            ]
+          ],
+          "sqlite_naive": [
+            [
+              1
+            ]
+          ],
+          "sqlite_matched": true,
+          "duckdb_orig": [
+            [
+              1
+            ]
+          ],
+          "duckdb_naive": [
+            [
+              1
+            ]
+          ],
+          "duckdb_matched": true
+        },
+        "matches_lean_4": true
+      },
+      "sqlglot_audit": {
+        "orig_sqlite_rows": [
+          [
+            1,
+            1
+          ],
+          [
+            2,
+            0
+          ],
+          [
+            3,
+            0
+          ],
+          [
+            4,
+            null
+          ],
+          [
+            5,
+            null
+          ],
+          [
+            6,
+            null
+          ],
+          [
+            7,
+            null
+          ]
+        ],
+        "orig_duckdb_rows": [
+          [
+            1,
+            true
+          ],
+          [
+            2,
+            false
+          ],
+          [
+            3,
+            false
+          ],
+          [
+            4,
+            null
+          ],
+          [
+            5,
+            null
+          ],
+          [
+            6,
+            null
+          ],
+          [
+            7,
+            null
+          ]
+        ],
+        "optimize_modes": {
+          "schema_free_duckdb": {
+            "dialect": "duckdb",
+            "optimized_sql": "SELECT \"t\".\"id\" AS \"id\", \"t\".\"a\" <= \"t\".\"x\" AND \"t\".\"b\" >= \"t\".\"x\" AS \"pred\" FROM \"t\" AS \"t\"",
+            "duckdb_rows": [
+              [
+                1,
+                true
+              ],
+              [
+                2,
+                false
+              ],
+              [
+                3,
+                false
+              ],
+              [
+                4,
+                null
+              ],
+              [
+                5,
+                null
+              ],
+              [
+                6,
+                null
+              ],
+              [
+                7,
+                null
+              ]
+            ],
+            "duckdb_preserved": true
+          },
+          "nullable_schema_duckdb": {
+            "dialect": "duckdb",
+            "optimized_sql": "SELECT \"t\".\"id\" AS \"id\", \"t\".\"a\" <= \"t\".\"x\" AND \"t\".\"b\" >= \"t\".\"x\" AS \"pred\" FROM \"t\" AS \"t\"",
+            "duckdb_rows": [
+              [
+                1,
+                true
+              ],
+              [
+                2,
+                false
+              ],
+              [
+                3,
+                false
+              ],
+              [
+                4,
+                null
+              ],
+              [
+                5,
+                null
+              ],
+              [
+                6,
+                null
+              ],
+              [
+                7,
+                null
+              ]
+            ],
+            "duckdb_preserved": true
+          },
+          "nullable_schema_postgres": {
+            "dialect": "postgres",
+            "optimized_sql": "SELECT \"t\".\"id\" AS \"id\", \"t\".\"a\" <= \"t\".\"x\" AND \"t\".\"b\" >= \"t\".\"x\" AS \"pred\" FROM \"t\" AS \"t\"",
+            "duckdb_exec_of_postgres_sql_rows": [
+              [
+                1,
+                true
+              ],
+              [
+                2,
+                false
+              ],
+              [
+                3,
+                false
+              ],
+              [
+                4,
+                null
+              ],
+              [
+                5,
+                null
+              ],
+              [
+                6,
+                null
+              ],
+              [
+                7,
+                null
+              ]
+            ],
+            "duckdb_preserved": true
+          },
+          "nullable_schema_sqlite": {
+            "dialect": "sqlite",
+            "optimized_sql": "SELECT \"t\".\"id\" AS \"id\", \"t\".\"a\" <= \"t\".\"x\" AND \"t\".\"b\" >= \"t\".\"x\" AS \"pred\" FROM \"t\" AS \"t\"",
+            "sqlite_rows": [
+              [
+                1,
+                1
+              ],
+              [
+                2,
+                0
+              ],
+              [
+                3,
+                0
+              ],
+              [
+                4,
+                null
+              ],
+              [
+                5,
+                null
+              ],
+              [
+                6,
+                null
+              ],
+              [
+                7,
+                null
+              ]
+            ],
+            "sqlite_preserved": true
+          },
+          "not_null_schema_duckdb": {
+            "dialect": "duckdb",
+            "optimized_sql": "SELECT \"t\".\"id\" AS \"id\", \"t\".\"a\" <= \"t\".\"x\" AND \"t\".\"b\" >= \"t\".\"x\" AS \"pred\" FROM \"t\" AS \"t\"",
+            "duckdb_rows": [
+              [
+                1,
+                true
+              ],
+              [
+                2,
+                false
+              ],
+              [
+                3,
+                false
+              ],
+              [
+                4,
+                null
+              ],
+              [
+                5,
+                null
+              ],
+              [
+                6,
+                null
+              ],
+              [
+                7,
+                null
+              ]
+            ],
+            "duckdb_preserved": true,
+            "note": "NOT NULL schema passed against nullable test table only to inspect whether sqlglot transforms the AST under nonnull metadata."
+          },
+          "not_null_schema_postgres": {
+            "dialect": "postgres",
+            "optimized_sql": "SELECT \"t\".\"id\" AS \"id\", \"t\".\"a\" <= \"t\".\"x\" AND \"t\".\"b\" >= \"t\".\"x\" AS \"pred\" FROM \"t\" AS \"t\"",
+            "duckdb_exec_of_postgres_sql_rows": [
+              [
+                1,
+                true
+              ],
+              [
+                2,
+                false
+              ],
+              [
+                3,
+                false
+              ],
+              [
+                4,
+                null
+              ],
+              [
+                5,
+                null
+              ],
+              [
+                6,
+                null
+              ],
+              [
+                7,
+                null
+              ]
+            ],
+            "duckdb_preserved": true,
+            "note": "NOT NULL schema passed against nullable test table only to inspect whether sqlglot transforms the AST under nonnull metadata."
+          },
+          "not_null_schema_sqlite": {
+            "dialect": "sqlite",
+            "optimized_sql": "SELECT \"t\".\"id\" AS \"id\", \"t\".\"a\" <= \"t\".\"x\" AND \"t\".\"b\" >= \"t\".\"x\" AS \"pred\" FROM \"t\" AS \"t\"",
+            "sqlite_rows": [
+              [
+                1,
+                1
+              ],
+              [
+                2,
+                0
+              ],
+              [
+                3,
+                0
+              ],
+              [
+                4,
+                null
+              ],
+              [
+                5,
+                null
+              ],
+              [
+                6,
+                null
+              ],
+              [
+                7,
+                null
+              ]
+            ],
+            "sqlite_preserved": true,
+            "note": "NOT NULL schema passed against nullable test table only to inspect whether sqlglot transforms the AST under nonnull metadata."
+          }
+        },
+        "individual_passes": {
+          "qualify": {
+            "sql": "SELECT \"t\".\"id\" AS \"id\", (\"t\".\"x\" BETWEEN \"t\".\"a\" AND \"t\".\"b\") AS \"pred\" FROM \"t\" AS \"t\"",
+            "duckdb_rows": [
+              [
+                1,
+                true
+              ],
+              [
+                2,
+                false
+              ],
+              [
+                3,
+                false
+              ],
+              [
+                4,
+                null
+              ],
+              [
+                5,
+                null
+              ],
+              [
+                6,
+                null
+              ],
+              [
+                7,
+                null
+              ]
+            ],
+            "duckdb_preserved": true
+          },
+          "unnest_subqueries": {
+            "sql": "SELECT \"t\".\"id\" AS \"id\", (\"t\".\"x\" BETWEEN \"t\".\"a\" AND \"t\".\"b\") AS \"pred\" FROM \"t\" AS \"t\"",
+            "duckdb_rows": [
+              [
+                1,
+                true
+              ],
+              [
+                2,
+                false
+              ],
+              [
+                3,
+                false
+              ],
+              [
+                4,
+                null
+              ],
+              [
+                5,
+                null
+              ],
+              [
+                6,
+                null
+              ],
+              [
+                7,
+                null
+              ]
+            ],
+            "duckdb_preserved": true
+          },
+          "pushdown_predicates": {
+            "sql": "SELECT \"t\".\"id\" AS \"id\", (\"t\".\"x\" BETWEEN \"t\".\"a\" AND \"t\".\"b\") AS \"pred\" FROM \"t\" AS \"t\"",
+            "duckdb_rows": [
+              [
+                1,
+                true
+              ],
+              [
+                2,
+                false
+              ],
+              [
+                3,
+                false
+              ],
+              [
+                4,
+                null
+              ],
+              [
+                5,
+                null
+              ],
+              [
+                6,
+                null
+              ],
+              [
+                7,
+                null
+              ]
+            ],
+            "duckdb_preserved": true
+          },
+          "eliminate_subqueries": {
+            "sql": "SELECT \"t\".\"id\" AS \"id\", (\"t\".\"x\" BETWEEN \"t\".\"a\" AND \"t\".\"b\") AS \"pred\" FROM \"t\" AS \"t\"",
+            "duckdb_rows": [
+              [
+                1,
+                true
+              ],
+              [
+                2,
+                false
+              ],
+              [
+                3,
+                false
+              ],
+              [
+                4,
+                null
+              ],
+              [
+                5,
+                null
+              ],
+              [
+                6,
+                null
+              ],
+              [
+                7,
+                null
+              ]
+            ],
+            "duckdb_preserved": true
+          },
+          "simplify_default": {
+            "sql": "SELECT \"t\".\"id\" AS \"id\", \"t\".\"a\" <= \"t\".\"x\" AND \"t\".\"b\" >= \"t\".\"x\" AS \"pred\" FROM \"t\" AS \"t\"",
+            "duckdb_rows": [
+              [
+                1,
+                true
+              ],
+              [
+                2,
+                false
+              ],
+              [
+                3,
+                false
+              ],
+              [
+                4,
+                null
+              ],
+              [
+                5,
+                null
+              ],
+              [
+                6,
+                null
+              ],
+              [
+                7,
+                null
+              ]
+            ],
+            "duckdb_preserved": true
+          },
+          "simplify_coalesce_and_constprop": {
+            "sql": "SELECT \"t\".\"id\" AS \"id\", \"t\".\"a\" <= \"t\".\"x\" AND \"t\".\"b\" >= \"t\".\"x\" AS \"pred\" FROM \"t\" AS \"t\"",
+            "duckdb_rows": [
+              [
+                1,
+                true
+              ],
+              [
+                2,
+                false
+              ],
+              [
+                3,
+                false
+              ],
+              [
+                4,
+                null
+              ],
+              [
+                5,
+                null
+              ],
+              [
+                6,
+                null
+              ],
+              [
+                7,
+                null
+              ]
+            ],
+            "duckdb_preserved": true
+          }
+        }
+      },
+      "sqlglot_summary": "Preserves semantics: rewrite_between expands BETWEEN to t.a <= t.x AND t.b >= t.x, preserving full 3VL including NULL bounds."
+    },
+    {
+      "rule": 9,
+      "name": "COALESCE(x, 0) + y to COALESCE(x + y, 0)",
+      "lean_verdict": "Unsound on nullable operands",
+      "lean_theorems": [
+        "rule09_unsound_nullable",
+        "rule09_unsound_second_null",
+        "rule09_sound_not_null"
+      ],
+      "original_sql": "SELECT t.id, COALESCE(t.x, 0) + t.y AS res FROM t",
+      "naive_rewrite_sql": "SELECT t.id, COALESCE(t.x + t.y, 0) AS res FROM t",
+      "engine_ground_truth": {
+        "counterexample_nullable": {
+          "sqlite_orig": [
+            [
+              1,
+              3
+            ],
+            [
+              2,
+              null
+            ],
+            [
+              3,
+              6
+            ]
+          ],
+          "sqlite_naive": [
+            [
+              1,
+              0
+            ],
+            [
+              2,
+              0
+            ],
+            [
+              3,
+              6
+            ]
+          ],
+          "sqlite_diverged": true,
+          "duckdb_orig": [
+            [
+              1,
+              3
+            ],
+            [
+              2,
+              null
+            ],
+            [
+              3,
+              6
+            ]
+          ],
+          "duckdb_naive": [
+            [
+              1,
+              0
+            ],
+            [
+              2,
+              0
+            ],
+            [
+              3,
+              6
+            ]
+          ],
+          "duckdb_diverged": true
+        },
+        "gated_not_null": {
+          "sqlite_orig": [
+            [
+              1,
+              6
+            ],
+            [
+              2,
+              3
+            ]
+          ],
+          "sqlite_naive": [
+            [
+              1,
+              6
+            ],
+            [
+              2,
+              3
+            ]
+          ],
+          "sqlite_matched": true,
+          "duckdb_orig": [
+            [
+              1,
+              6
+            ],
+            [
+              2,
+              3
+            ]
+          ],
+          "duckdb_naive": [
+            [
+              1,
+              6
+            ],
+            [
+              2,
+              3
+            ]
+          ],
+          "duckdb_matched": true
+        },
+        "matches_lean_4": true
+      },
+      "sqlglot_audit": {
+        "orig_sqlite_rows": [
+          [
+            1,
+            3
+          ],
+          [
+            2,
+            null
+          ],
+          [
+            3,
+            6
+          ]
+        ],
+        "orig_duckdb_rows": [
+          [
+            1,
+            3
+          ],
+          [
+            2,
+            null
+          ],
+          [
+            3,
+            6
+          ]
+        ],
+        "optimize_modes": {
+          "schema_free_duckdb": {
+            "dialect": "duckdb",
+            "optimized_sql": "SELECT \"t\".\"id\" AS \"id\", COALESCE(\"t\".\"x\", 0) + \"t\".\"y\" AS \"res\" FROM \"t\" AS \"t\"",
+            "duckdb_rows": [
+              [
+                1,
+                3
+              ],
+              [
+                2,
+                null
+              ],
+              [
+                3,
+                6
+              ]
+            ],
+            "duckdb_preserved": true
+          },
+          "nullable_schema_duckdb": {
+            "dialect": "duckdb",
+            "optimized_sql": "SELECT \"t\".\"id\" AS \"id\", COALESCE(\"t\".\"x\", 0) + \"t\".\"y\" AS \"res\" FROM \"t\" AS \"t\"",
+            "duckdb_rows": [
+              [
+                1,
+                3
+              ],
+              [
+                2,
+                null
+              ],
+              [
+                3,
+                6
+              ]
+            ],
+            "duckdb_preserved": true
+          },
+          "nullable_schema_postgres": {
+            "dialect": "postgres",
+            "optimized_sql": "SELECT \"t\".\"id\" AS \"id\", COALESCE(\"t\".\"x\", 0) + \"t\".\"y\" AS \"res\" FROM \"t\" AS \"t\"",
+            "duckdb_exec_of_postgres_sql_rows": [
+              [
+                1,
+                3
+              ],
+              [
+                2,
+                null
+              ],
+              [
+                3,
+                6
+              ]
+            ],
+            "duckdb_preserved": true
+          },
+          "nullable_schema_sqlite": {
+            "dialect": "sqlite",
+            "optimized_sql": "SELECT \"t\".\"id\" AS \"id\", COALESCE(\"t\".\"x\", 0) + \"t\".\"y\" AS \"res\" FROM \"t\" AS \"t\"",
+            "sqlite_rows": [
+              [
+                1,
+                3
+              ],
+              [
+                2,
+                null
+              ],
+              [
+                3,
+                6
+              ]
+            ],
+            "sqlite_preserved": true
+          },
+          "not_null_schema_duckdb": {
+            "dialect": "duckdb",
+            "optimized_sql": "SELECT \"t\".\"id\" AS \"id\", COALESCE(\"t\".\"x\", 0) + \"t\".\"y\" AS \"res\" FROM \"t\" AS \"t\"",
+            "duckdb_rows": [
+              [
+                1,
+                3
+              ],
+              [
+                2,
+                null
+              ],
+              [
+                3,
+                6
+              ]
+            ],
+            "duckdb_preserved": true,
+            "note": "NOT NULL schema passed against nullable test table only to inspect whether sqlglot transforms the AST under nonnull metadata."
+          },
+          "not_null_schema_postgres": {
+            "dialect": "postgres",
+            "optimized_sql": "SELECT \"t\".\"id\" AS \"id\", COALESCE(\"t\".\"x\", 0) + \"t\".\"y\" AS \"res\" FROM \"t\" AS \"t\"",
+            "duckdb_exec_of_postgres_sql_rows": [
+              [
+                1,
+                3
+              ],
+              [
+                2,
+                null
+              ],
+              [
+                3,
+                6
+              ]
+            ],
+            "duckdb_preserved": true,
+            "note": "NOT NULL schema passed against nullable test table only to inspect whether sqlglot transforms the AST under nonnull metadata."
+          },
+          "not_null_schema_sqlite": {
+            "dialect": "sqlite",
+            "optimized_sql": "SELECT \"t\".\"id\" AS \"id\", COALESCE(\"t\".\"x\", 0) + \"t\".\"y\" AS \"res\" FROM \"t\" AS \"t\"",
+            "sqlite_rows": [
+              [
+                1,
+                3
+              ],
+              [
+                2,
+                null
+              ],
+              [
+                3,
+                6
+              ]
+            ],
+            "sqlite_preserved": true,
+            "note": "NOT NULL schema passed against nullable test table only to inspect whether sqlglot transforms the AST under nonnull metadata."
+          }
+        },
+        "individual_passes": {
+          "qualify": {
+            "sql": "SELECT \"t\".\"id\" AS \"id\", COALESCE(\"t\".\"x\", 0) + \"t\".\"y\" AS \"res\" FROM \"t\" AS \"t\"",
+            "duckdb_rows": [
+              [
+                1,
+                3
+              ],
+              [
+                2,
+                null
+              ],
+              [
+                3,
+                6
+              ]
+            ],
+            "duckdb_preserved": true
+          },
+          "unnest_subqueries": {
+            "sql": "SELECT \"t\".\"id\" AS \"id\", COALESCE(\"t\".\"x\", 0) + \"t\".\"y\" AS \"res\" FROM \"t\" AS \"t\"",
+            "duckdb_rows": [
+              [
+                1,
+                3
+              ],
+              [
+                2,
+                null
+              ],
+              [
+                3,
+                6
+              ]
+            ],
+            "duckdb_preserved": true
+          },
+          "pushdown_predicates": {
+            "sql": "SELECT \"t\".\"id\" AS \"id\", COALESCE(\"t\".\"x\", 0) + \"t\".\"y\" AS \"res\" FROM \"t\" AS \"t\"",
+            "duckdb_rows": [
+              [
+                1,
+                3
+              ],
+              [
+                2,
+                null
+              ],
+              [
+                3,
+                6
+              ]
+            ],
+            "duckdb_preserved": true
+          },
+          "eliminate_subqueries": {
+            "sql": "SELECT \"t\".\"id\" AS \"id\", COALESCE(\"t\".\"x\", 0) + \"t\".\"y\" AS \"res\" FROM \"t\" AS \"t\"",
+            "duckdb_rows": [
+              [
+                1,
+                3
+              ],
+              [
+                2,
+                null
+              ],
+              [
+                3,
+                6
+              ]
+            ],
+            "duckdb_preserved": true
+          },
+          "simplify_default": {
+            "sql": "SELECT \"t\".\"id\" AS \"id\", COALESCE(\"t\".\"x\", 0) + \"t\".\"y\" AS \"res\" FROM \"t\" AS \"t\"",
+            "duckdb_rows": [
+              [
+                1,
+                3
+              ],
+              [
+                2,
+                null
+              ],
+              [
+                3,
+                6
+              ]
+            ],
+            "duckdb_preserved": true
+          },
+          "simplify_coalesce_and_constprop": {
+            "sql": "SELECT \"t\".\"id\" AS \"id\", COALESCE(\"t\".\"x\", 0) + \"t\".\"y\" AS \"res\" FROM \"t\" AS \"t\"",
+            "duckdb_rows": [
+              [
+                1,
+                3
+              ],
+              [
+                2,
+                null
+              ],
+              [
+                3,
+                6
+              ]
+            ],
+            "duckdb_preserved": true
+          }
+        }
+      },
+      "sqlglot_summary": "Preserves semantics: leaves COALESCE(t.x, 0) + t.y untouched even with coalesce_simplification=True."
+    },
+    {
+      "rule": 10,
+      "name": "WHERE x = x to WHERE TRUE",
+      "lean_verdict": "Unsound on nullable column",
+      "lean_theorems": [
+        "rule10_unsound_nullable",
+        "rule10_sound_not_null",
+        "rule10_sound_not_null_where"
+      ],
+      "original_sql": "SELECT t.id FROM t WHERE t.x = t.x",
+      "naive_rewrite_sql": "SELECT t.id FROM t WHERE TRUE",
+      "engine_ground_truth": {
+        "counterexample_nullable": {
+          "sqlite_orig": [
+            [
+              1
+            ]
+          ],
+          "sqlite_naive": [
+            [
+              1
+            ],
+            [
+              2
+            ]
+          ],
+          "sqlite_diverged": true,
+          "duckdb_orig": [
+            [
+              1
+            ]
+          ],
+          "duckdb_naive": [
+            [
+              1
+            ],
+            [
+              2
+            ]
+          ],
+          "duckdb_diverged": true
+        },
+        "gated_not_null": {
+          "sqlite_orig": [
+            [
+              1
+            ],
+            [
+              2
+            ]
+          ],
+          "sqlite_naive": [
+            [
+              1
+            ],
+            [
+              2
+            ]
+          ],
+          "sqlite_matched": true,
+          "duckdb_orig": [
+            [
+              1
+            ],
+            [
+              2
+            ]
+          ],
+          "duckdb_naive": [
+            [
+              1
+            ],
+            [
+              2
+            ]
+          ],
+          "duckdb_matched": true
+        },
+        "matches_lean_4": true
+      },
+      "sqlglot_audit": {
+        "orig_sqlite_rows": [
+          [
+            1
+          ]
+        ],
+        "orig_duckdb_rows": [
+          [
+            1
+          ]
+        ],
+        "optimize_modes": {
+          "schema_free_duckdb": {
+            "dialect": "duckdb",
+            "optimized_sql": "SELECT \"t\".\"id\" AS \"id\" FROM \"t\" AS \"t\" WHERE \"t\".\"x\" = \"t\".\"x\"",
+            "duckdb_rows": [
+              [
+                1
+              ]
+            ],
+            "duckdb_preserved": true
+          },
+          "nullable_schema_duckdb": {
+            "dialect": "duckdb",
+            "optimized_sql": "SELECT \"t\".\"id\" AS \"id\" FROM \"t\" AS \"t\" WHERE \"t\".\"x\" = \"t\".\"x\"",
+            "duckdb_rows": [
+              [
+                1
+              ]
+            ],
+            "duckdb_preserved": true
+          },
+          "nullable_schema_postgres": {
+            "dialect": "postgres",
+            "optimized_sql": "SELECT \"t\".\"id\" AS \"id\" FROM \"t\" AS \"t\" WHERE \"t\".\"x\" = \"t\".\"x\"",
+            "duckdb_exec_of_postgres_sql_rows": [
+              [
+                1
+              ]
+            ],
+            "duckdb_preserved": true
+          },
+          "nullable_schema_sqlite": {
+            "dialect": "sqlite",
+            "optimized_sql": "SELECT \"t\".\"id\" AS \"id\" FROM \"t\" AS \"t\" WHERE \"t\".\"x\" = \"t\".\"x\"",
+            "sqlite_rows": [
+              [
+                1
+              ]
+            ],
+            "sqlite_preserved": true
+          },
+          "not_null_schema_duckdb": {
+            "dialect": "duckdb",
+            "optimized_sql": "SELECT \"t\".\"id\" AS \"id\" FROM \"t\" AS \"t\" WHERE \"t\".\"x\" = \"t\".\"x\"",
+            "duckdb_rows": [
+              [
+                1
+              ]
+            ],
+            "duckdb_preserved": true,
+            "note": "NOT NULL schema passed against nullable test table only to inspect whether sqlglot transforms the AST under nonnull metadata."
+          },
+          "not_null_schema_postgres": {
+            "dialect": "postgres",
+            "optimized_sql": "SELECT \"t\".\"id\" AS \"id\" FROM \"t\" AS \"t\" WHERE \"t\".\"x\" = \"t\".\"x\"",
+            "duckdb_exec_of_postgres_sql_rows": [
+              [
+                1
+              ]
+            ],
+            "duckdb_preserved": true,
+            "note": "NOT NULL schema passed against nullable test table only to inspect whether sqlglot transforms the AST under nonnull metadata."
+          },
+          "not_null_schema_sqlite": {
+            "dialect": "sqlite",
+            "optimized_sql": "SELECT \"t\".\"id\" AS \"id\" FROM \"t\" AS \"t\" WHERE \"t\".\"x\" = \"t\".\"x\"",
+            "sqlite_rows": [
+              [
+                1
+              ]
+            ],
+            "sqlite_preserved": true,
+            "note": "NOT NULL schema passed against nullable test table only to inspect whether sqlglot transforms the AST under nonnull metadata."
+          }
+        },
+        "individual_passes": {
+          "qualify": {
+            "sql": "SELECT \"t\".\"id\" AS \"id\" FROM \"t\" AS \"t\" WHERE \"t\".\"x\" = \"t\".\"x\"",
+            "duckdb_rows": [
+              [
+                1
+              ]
+            ],
+            "duckdb_preserved": true
+          },
+          "unnest_subqueries": {
+            "sql": "SELECT \"t\".\"id\" AS \"id\" FROM \"t\" AS \"t\" WHERE \"t\".\"x\" = \"t\".\"x\"",
+            "duckdb_rows": [
+              [
+                1
+              ]
+            ],
+            "duckdb_preserved": true
+          },
+          "pushdown_predicates": {
+            "sql": "SELECT \"t\".\"id\" AS \"id\" FROM \"t\" AS \"t\" WHERE \"t\".\"x\" = \"t\".\"x\"",
+            "duckdb_rows": [
+              [
+                1
+              ]
+            ],
+            "duckdb_preserved": true
+          },
+          "eliminate_subqueries": {
+            "sql": "SELECT \"t\".\"id\" AS \"id\" FROM \"t\" AS \"t\" WHERE \"t\".\"x\" = \"t\".\"x\"",
+            "duckdb_rows": [
+              [
+                1
+              ]
+            ],
+            "duckdb_preserved": true
+          },
+          "simplify_default": {
+            "sql": "SELECT \"t\".\"id\" AS \"id\" FROM \"t\" AS \"t\" WHERE \"t\".\"x\" = \"t\".\"x\"",
+            "duckdb_rows": [
+              [
+                1
+              ]
+            ],
+            "duckdb_preserved": true
+          },
+          "simplify_coalesce_and_constprop": {
+            "sql": "SELECT \"t\".\"id\" AS \"id\" FROM \"t\" AS \"t\" WHERE \"t\".\"x\" = \"t\".\"x\"",
+            "duckdb_rows": [
+              [
+                1
+              ]
+            ],
+            "duckdb_preserved": true
+          }
+        }
+      },
+      "sqlglot_summary": "Preserves semantics: leaves t.x = t.x intact."
+    }
+  ],
+  "boundary_cases": [
+    {
+      "id": "B1_left_join_tautology_where",
+      "title": "LEFT JOIN with NOT NULL right column and WHERE r.flag OR NOT r.flag",
+      "related_rules": [
+        4,
+        5
+      ],
+      "optimizer_pass": "annotate_types + simplify.remove_complements",
+      "schema_mode": "not_null",
+      "original_sql": "SELECT l.id, r.flag FROM l LEFT JOIN r ON l.k = r.k WHERE r.flag OR NOT r.flag",
+      "optimized_sql_duckdb": "SELECT \"l\".\"id\" AS \"id\", \"r\".\"flag\" AS \"flag\" FROM \"l\" AS \"l\" LEFT JOIN \"r\" AS \"r\" ON \"l\".\"k\" = \"r\".\"k\"",
+      "optimized_sql_sqlite": "SELECT \"l\".\"id\" AS \"id\", \"r\".\"flag\" AS \"flag\" FROM \"l\" AS \"l\" LEFT JOIN \"r\" AS \"r\" ON \"l\".\"k\" = \"r\".\"k\"",
+      "optimized_sql_postgres": "SELECT \"l\".\"id\" AS \"id\", \"r\".\"flag\" AS \"flag\" FROM \"l\" AS \"l\" LEFT JOIN \"r\" AS \"r\" ON \"l\".\"k\" = \"r\".\"k\"",
+      "duckdb_orig_rows": [
+        [
+          1,
+          true
+        ]
+      ],
+      "duckdb_opt_rows": [
+        [
+          1,
+          true
+        ],
+        [
+          2,
+          null
+        ]
+      ],
+      "duckdb_silent_flip": true,
+      "sqlite_orig_rows": [
+        [
+          1,
+          1
+        ]
+      ],
+      "sqlite_opt_rows": [
+        [
+          1,
+          1
+        ],
+        [
+          2,
+          null
+        ]
+      ],
+      "sqlite_silent_flip": true
+    },
+    {
+      "id": "B2_right_join_tautology_where",
+      "title": "RIGHT JOIN with NOT NULL left column and WHERE l.flag OR NOT l.flag",
+      "related_rules": [
+        4,
+        5
+      ],
+      "optimizer_pass": "annotate_types + simplify.remove_complements",
+      "schema_mode": "not_null",
+      "original_sql": "SELECT l.id, r.k FROM l RIGHT JOIN r ON l.k = r.k WHERE l.flag OR NOT l.flag",
+      "optimized_sql_duckdb": "SELECT \"l\".\"id\" AS \"id\", \"r\".\"k\" AS \"k\" FROM \"l\" AS \"l\" RIGHT JOIN \"r\" AS \"r\" ON \"l\".\"k\" = \"r\".\"k\"",
+      "optimized_sql_sqlite": "SELECT \"l\".\"id\" AS \"id\", \"r\".\"k\" AS \"k\" FROM \"l\" AS \"l\" RIGHT JOIN \"r\" AS \"r\" ON \"l\".\"k\" = \"r\".\"k\"",
+      "optimized_sql_postgres": "SELECT \"l\".\"id\" AS \"id\", \"r\".\"k\" AS \"k\" FROM \"l\" AS \"l\" RIGHT JOIN \"r\" AS \"r\" ON \"l\".\"k\" = \"r\".\"k\"",
+      "duckdb_orig_rows": [
+        [
+          1,
+          10
+        ]
+      ],
+      "duckdb_opt_rows": [
+        [
+          1,
+          10
+        ],
+        [
+          null,
+          30
+        ]
+      ],
+      "duckdb_silent_flip": true,
+      "sqlite_orig_rows": [
+        [
+          1,
+          10
+        ]
+      ],
+      "sqlite_opt_rows": [
+        [
+          1,
+          10
+        ],
+        [
+          null,
+          30
+        ]
+      ],
+      "sqlite_silent_flip": true
+    },
+    {
+      "id": "B3_full_join_tautology_where",
+      "title": "FULL OUTER JOIN with NOT NULL right column and WHERE r.flag OR NOT r.flag",
+      "related_rules": [
+        4,
+        5
+      ],
+      "optimizer_pass": "annotate_types + simplify.remove_complements",
+      "schema_mode": "not_null",
+      "original_sql": "SELECT l.id, r.k FROM l FULL OUTER JOIN r ON l.k = r.k WHERE r.flag OR NOT r.flag",
+      "optimized_sql_duckdb": "SELECT \"l\".\"id\" AS \"id\", \"r\".\"k\" AS \"k\" FROM \"l\" AS \"l\" FULL JOIN \"r\" AS \"r\" ON \"l\".\"k\" = \"r\".\"k\"",
+      "optimized_sql_sqlite": "SELECT \"l\".\"id\" AS \"id\", \"r\".\"k\" AS \"k\" FROM \"l\" AS \"l\" FULL JOIN \"r\" AS \"r\" ON \"l\".\"k\" = \"r\".\"k\"",
+      "optimized_sql_postgres": "SELECT \"l\".\"id\" AS \"id\", \"r\".\"k\" AS \"k\" FROM \"l\" AS \"l\" FULL JOIN \"r\" AS \"r\" ON \"l\".\"k\" = \"r\".\"k\"",
+      "duckdb_orig_rows": [
+        [
+          1,
+          10
+        ],
+        [
+          null,
+          30
+        ]
+      ],
+      "duckdb_opt_rows": [
+        [
+          1,
+          10
+        ],
+        [
+          2,
+          null
+        ],
+        [
+          null,
+          30
+        ]
+      ],
+      "duckdb_silent_flip": true,
+      "sqlite_orig_rows": [
+        [
+          1,
+          10
+        ],
+        [
+          null,
+          30
+        ]
+      ],
+      "sqlite_opt_rows": [
+        [
+          1,
+          10
+        ],
+        [
+          2,
+          null
+        ],
+        [
+          null,
+          30
+        ]
+      ],
+      "sqlite_silent_flip": true
+    },
+    {
+      "id": "B4_cte_left_join_tautology_where",
+      "title": "CTE over LEFT JOIN with NOT NULL column and WHERE j.flag OR NOT j.flag",
+      "related_rules": [
+        4,
+        5
+      ],
+      "optimizer_pass": "merge_subqueries + annotate_types + simplify.remove_complements",
+      "schema_mode": "not_null",
+      "original_sql": "WITH j AS (SELECT l.id, r.flag FROM l LEFT JOIN r ON l.k = r.k) SELECT j.id FROM j WHERE j.flag OR NOT j.flag",
+      "optimized_sql_duckdb": "SELECT \"l\".\"id\" AS \"id\" FROM \"l\" AS \"l\" LEFT JOIN \"r\" AS \"r\" ON \"l\".\"k\" = \"r\".\"k\"",
+      "optimized_sql_sqlite": "SELECT \"l\".\"id\" AS \"id\" FROM \"l\" AS \"l\" LEFT JOIN \"r\" AS \"r\" ON \"l\".\"k\" = \"r\".\"k\"",
+      "optimized_sql_postgres": "SELECT \"l\".\"id\" AS \"id\" FROM \"l\" AS \"l\" LEFT JOIN \"r\" AS \"r\" ON \"l\".\"k\" = \"r\".\"k\"",
+      "duckdb_orig_rows": [
+        [
+          1
+        ]
+      ],
+      "duckdb_opt_rows": [
+        [
+          1
+        ],
+        [
+          2
+        ]
+      ],
+      "duckdb_silent_flip": true,
+      "sqlite_orig_rows": [
+        [
+          1
+        ]
+      ],
+      "sqlite_opt_rows": [
+        [
+          1
+        ],
+        [
+          2
+        ]
+      ],
+      "sqlite_silent_flip": true
+    },
+    {
+      "id": "B5_left_join_absorption_where",
+      "title": "LEFT JOIN with NOT NULL column and absorption r.flag OR (NOT r.flag AND l.id = 2)",
+      "related_rules": [
+        4,
+        5
+      ],
+      "optimizer_pass": "annotate_types + simplify.absorb_and_eliminate",
+      "schema_mode": "not_null",
+      "original_sql": "SELECT l.id FROM l LEFT JOIN r ON l.k = r.k WHERE r.flag OR (NOT r.flag AND l.id = 2)",
+      "optimized_sql_duckdb": "SELECT \"l\".\"id\" AS \"id\" FROM \"l\" AS \"l\" LEFT JOIN \"r\" AS \"r\" ON \"l\".\"k\" = \"r\".\"k\" WHERE \"l\".\"id\" = 2 OR \"r\".\"flag\"",
+      "optimized_sql_sqlite": "SELECT \"l\".\"id\" AS \"id\" FROM \"l\" AS \"l\" LEFT JOIN \"r\" AS \"r\" ON \"l\".\"k\" = \"r\".\"k\" WHERE \"l\".\"id\" = 2 OR \"r\".\"flag\"",
+      "optimized_sql_postgres": "SELECT \"l\".\"id\" AS \"id\" FROM \"l\" AS \"l\" LEFT JOIN \"r\" AS \"r\" ON \"l\".\"k\" = \"r\".\"k\" WHERE \"l\".\"id\" = 2 OR \"r\".\"flag\"",
+      "duckdb_orig_rows": [
+        [
+          1
+        ]
+      ],
+      "duckdb_opt_rows": [
+        [
+          1
+        ],
+        [
+          2
+        ]
+      ],
+      "duckdb_silent_flip": true,
+      "sqlite_orig_rows": [
+        [
+          1
+        ]
+      ],
+      "sqlite_opt_rows": [
+        [
+          1
+        ],
+        [
+          2
+        ]
+      ],
+      "sqlite_silent_flip": true
+    },
+    {
+      "id": "B6_left_join_contradiction_select",
+      "title": "LEFT JOIN with NOT NULL INT column and SELECT (r.val = 99 AND r.val <> 99)",
+      "related_rules": [
+        4,
+        5
+      ],
+      "optimizer_pass": "annotate_types + simplify._simplify_comparison",
+      "schema_mode": "not_null",
+      "original_sql": "SELECT l.id, (r.val = 99 AND r.val <> 99) AS res FROM l LEFT JOIN r ON l.k = r.k",
+      "optimized_sql_duckdb": "SELECT \"l\".\"id\" AS \"id\", FALSE AS \"res\" FROM \"l\" AS \"l\" LEFT JOIN \"r\" AS \"r\" ON \"l\".\"k\" = \"r\".\"k\"",
+      "optimized_sql_sqlite": "SELECT \"l\".\"id\" AS \"id\", FALSE AS \"res\" FROM \"l\" AS \"l\" LEFT JOIN \"r\" AS \"r\" ON \"l\".\"k\" = \"r\".\"k\"",
+      "optimized_sql_postgres": "SELECT \"l\".\"id\" AS \"id\", FALSE AS \"res\" FROM \"l\" AS \"l\" LEFT JOIN \"r\" AS \"r\" ON \"l\".\"k\" = \"r\".\"k\"",
+      "duckdb_orig_rows": [
+        [
+          1,
+          false
+        ],
+        [
+          2,
+          null
+        ]
+      ],
+      "duckdb_opt_rows": [
+        [
+          1,
+          false
+        ],
+        [
+          2,
+          false
+        ]
+      ],
+      "duckdb_silent_flip": true,
+      "sqlite_orig_rows": [
+        [
+          1,
+          0
+        ],
+        [
+          2,
+          null
+        ]
+      ],
+      "sqlite_opt_rows": [
+        [
+          1,
+          0
+        ],
+        [
+          2,
+          0
+        ]
+      ],
+      "sqlite_silent_flip": true
+    },
+    {
+      "id": "B7_left_join_contradiction_is_null",
+      "title": "LEFT JOIN with NOT NULL INT column and WHERE (r.val = 99 AND r.val <> 99) IS NULL",
+      "related_rules": [
+        4,
+        5
+      ],
+      "optimizer_pass": "annotate_types + simplify._simplify_comparison",
+      "schema_mode": "not_null",
+      "original_sql": "SELECT l.id FROM l LEFT JOIN r ON l.k = r.k WHERE (r.val = 99 AND r.val <> 99) IS NULL",
+      "optimized_sql_duckdb": "SELECT \"l\".\"id\" AS \"id\" FROM \"l\" AS \"l\" LEFT JOIN \"r\" AS \"r\" ON \"l\".\"k\" = \"r\".\"k\" WHERE FALSE IS NULL",
+      "optimized_sql_sqlite": "SELECT \"l\".\"id\" AS \"id\" FROM \"l\" AS \"l\" LEFT JOIN \"r\" AS \"r\" ON \"l\".\"k\" = \"r\".\"k\" WHERE FALSE IS NULL",
+      "optimized_sql_postgres": "SELECT \"l\".\"id\" AS \"id\" FROM \"l\" AS \"l\" LEFT JOIN \"r\" AS \"r\" ON \"l\".\"k\" = \"r\".\"k\" WHERE FALSE IS NULL",
+      "duckdb_orig_rows": [
+        [
+          2
+        ]
+      ],
+      "duckdb_opt_rows": [],
+      "duckdb_silent_flip": true,
+      "sqlite_orig_rows": [
+        [
+          2
+        ]
+      ],
+      "sqlite_opt_rows": [],
+      "sqlite_silent_flip": true
+    },
+    {
+      "id": "B8_left_join_constant_propagation",
+      "title": "LEFT JOIN with NOT NULL INT column and simplify(constant_propagation=True)",
+      "related_rules": [
+        4,
+        5
+      ],
+      "optimizer_pass": "annotate_types + simplify.propagate_constants",
+      "schema_mode": "not_null",
+      "original_sql": "SELECT l.id, (r.val = 1 AND r.val + 1 = 0) AS res FROM l LEFT JOIN r ON l.k = r.k",
+      "optimized_sql_duckdb": "SELECT \"l\".\"id\" AS \"id\", FALSE AS \"res\" FROM \"l\" AS \"l\" LEFT JOIN \"r\" AS \"r\" ON \"l\".\"k\" = \"r\".\"k\"",
+      "optimized_sql_sqlite": "SELECT \"l\".\"id\" AS \"id\", FALSE AS \"res\" FROM \"l\" AS \"l\" LEFT JOIN \"r\" AS \"r\" ON \"l\".\"k\" = \"r\".\"k\"",
+      "optimized_sql_postgres": "SELECT \"l\".\"id\" AS \"id\", FALSE AS \"res\" FROM \"l\" AS \"l\" LEFT JOIN \"r\" AS \"r\" ON \"l\".\"k\" = \"r\".\"k\"",
+      "duckdb_orig_rows": [
+        [
+          1,
+          false
+        ],
+        [
+          2,
+          null
+        ]
+      ],
+      "duckdb_opt_rows": [
+        [
+          1,
+          false
+        ],
+        [
+          2,
+          false
+        ]
+      ],
+      "duckdb_silent_flip": true,
+      "sqlite_orig_rows": [
+        [
+          1,
+          0
+        ],
+        [
+          2,
+          null
+        ]
+      ],
+      "sqlite_opt_rows": [
+        [
+          1,
+          0
+        ],
+        [
+          2,
+          0
+        ]
+      ],
+      "sqlite_silent_flip": true
+    },
+    {
+      "id": "C1_nullable_schema_same_left_join_tautology",
+      "title": "Control: same LEFT JOIN query under nullable schema (sqlglot stays sound)",
+      "related_rules": [
+        4,
+        5
+      ],
+      "optimizer_pass": "annotate_types + simplify.remove_complements",
+      "schema_mode": "nullable",
+      "original_sql": "SELECT l.id, r.flag FROM l LEFT JOIN r ON l.k = r.k WHERE r.flag OR NOT r.flag",
+      "optimized_sql_duckdb": "SELECT \"l\".\"id\" AS \"id\", \"r\".\"flag\" AS \"flag\" FROM \"l\" AS \"l\" LEFT JOIN \"r\" AS \"r\" ON \"l\".\"k\" = \"r\".\"k\" WHERE \"r\".\"flag\" OR NOT \"r\".\"flag\"",
+      "optimized_sql_sqlite": "SELECT \"l\".\"id\" AS \"id\", \"r\".\"flag\" AS \"flag\" FROM \"l\" AS \"l\" LEFT JOIN \"r\" AS \"r\" ON \"l\".\"k\" = \"r\".\"k\" WHERE \"r\".\"flag\" OR NOT \"r\".\"flag\"",
+      "optimized_sql_postgres": "SELECT \"l\".\"id\" AS \"id\", \"r\".\"flag\" AS \"flag\" FROM \"l\" AS \"l\" LEFT JOIN \"r\" AS \"r\" ON \"l\".\"k\" = \"r\".\"k\" WHERE \"r\".\"flag\" OR NOT \"r\".\"flag\"",
+      "duckdb_orig_rows": [
+        [
+          1,
+          true
+        ]
+      ],
+      "duckdb_opt_rows": [
+        [
+          1,
+          true
+        ]
+      ],
+      "duckdb_silent_flip": false,
+      "sqlite_orig_rows": [
+        [
+          1,
+          1
+        ]
+      ],
+      "sqlite_opt_rows": [
+        [
+          1,
+          1
+        ]
+      ],
+      "sqlite_silent_flip": false
+    },
+    {
+      "id": "C2_direct_not_null_tautology_no_outer_join",
+      "title": "Control: single-table NOT NULL column tautology (sound rewrite to drop WHERE)",
+      "related_rules": [
+        4
+      ],
+      "optimizer_pass": "annotate_types + simplify.remove_complements",
+      "schema_mode": "not_null",
+      "original_sql": "SELECT l.id FROM l WHERE l.flag OR NOT l.flag",
+      "optimized_sql_duckdb": "SELECT \"l\".\"id\" AS \"id\" FROM \"l\" AS \"l\"",
+      "optimized_sql_sqlite": "SELECT \"l\".\"id\" AS \"id\" FROM \"l\" AS \"l\"",
+      "optimized_sql_postgres": "SELECT \"l\".\"id\" AS \"id\" FROM \"l\" AS \"l\"",
+      "duckdb_orig_rows": [
+        [
+          1
+        ],
+        [
+          2
+        ]
+      ],
+      "duckdb_opt_rows": [
+        [
+          1
+        ],
+        [
+          2
+        ]
+      ],
+      "duckdb_silent_flip": false,
+      "sqlite_orig_rows": [
+        [
+          1
+        ],
+        [
+          2
+        ]
+      ],
+      "sqlite_opt_rows": [
+        [
+          1
+        ],
+        [
+          2
+        ]
+      ],
+      "sqlite_silent_flip": false
+    }
+  ]
+}

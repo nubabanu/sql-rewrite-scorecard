@@ -19,6 +19,8 @@ Every soundness proof and counterexample in this repository is checked construct
 - [SqlScorecard/Rules.lean](SqlScorecard/Rules.lean): Machine-checked theorems for all 10 rewrite rules, pairing concrete counterexamples for unsound rewrites with exact schema or totality gates that restore universal equivalence.
 - [SqlScorecard/AxiomsCheck.lean](SqlScorecard/AxiomsCheck.lean): Constructive axiom audit printing `#print axioms` for every scorecard theorem.
 - [SCORECARD.md](SCORECARD.md): Full 10-rule summary table with verdicts, concrete counterexamples, required schema gates, and Lean theorem names.
+- [OPTIMIZER_AUDIT.md](OPTIMIZER_AUDIT.md): Empirical execution audit against real SQLite3 3.54.1, DuckDB 2.0.1, and `sqlglot 30.38.0` (`sqlglot.optimizer.optimize`), backed by [optimizer_audit.py](optimizer_audit.py) and [results/optimizer_audit.json](results/optimizer_audit.json).
+- [tests/test_sqlite_oracle.py](tests/test_sqlite_oracle.py): Zero-dependency Python `sqlite3` oracle test suite verifying all 10 Lean 4 counterexamples and soundness theorems in CI.
 
 ## Scorecard Summary
 
@@ -26,13 +28,22 @@ Every soundness proof and counterexample in this repository is checked construct
 - **1 rule is sound only in positive `WHERE` position:** Rule 6 (`WHERE x IN (a, NULL)` to `WHERE x = a`), because `WHERE` drops both `FALSE` and `UNKNOWN`. Outside `WHERE` (for example under `NOT`), the three-valued results diverge, which causes Rule 7 to fail.
 - **7 rules are unsound without a schema or join-coverage gate:** Rules 1, 2, 4, 5, 7, 9, and 10 each have a machine-checked counterexample and a corresponding conditional soundness theorem stating the exact constraint required for equivalence.
 
+## Empirical Engine and Optimizer Audit
+
+Full tables and reproducible queries are in [OPTIMIZER_AUDIT.md](OPTIMIZER_AUDIT.md).
+
+- **SQLite3 3.54.1 and DuckDB 2.0.1 match the Lean 4 Kleene 3VL theorems 10/10:** Every counterexample diverges as predicted, every gated theorem matches once its constraint holds, and Rule 6 exhibits the exact `WHERE` vs raw 3VL `SELECT` split.
+- **`sqlglot 30.38.0` preserves semantics 10/10 on the standalone rules under nullable schemas:** Its passes guard `NOT IN (SELECT ...)`, `LEFT JOIN ... WHERE`, `IN`/`NOT IN` with `NULL`, `COALESCE` arithmetic, and self-equality.
+- **Real outer-join `NOT NULL` bug found in `sqlglot 30.38.0` (8/8 boundary flips in both DuckDB and SQLite3):** When a schema declares base table columns as `NOT NULL` (`nullable=False`), `sqlglot/optimizer/annotate_types.py:555` marks those columns `meta["nonnull"] = True` without clearing that metadata on the `NULL`-producing side of `LEFT`, `RIGHT`, or `FULL OUTER JOIN`s. Downstream `simplify` passes (`remove_complements`, `absorb_and_eliminate`, `_simplify_comparison`, and `propagate_constants`) then drop `WHERE` filters or fold `NULL`-yielding expressions to `FALSE`, silently altering query output on unmatched outer-join rows across `duckdb`, `sqlite`, and `postgres` dialects.
+
 ## Build and Verify
 
-Requires Lean 4.36.0 (`leanprover/lean4:v4.36.0`). Because the project uses only Lean core with no external packages, a full build finishes in a few seconds.
+Requires Lean 4.36.0 (`leanprover/lean4:v4.36.0`). Because the Lean project uses only Lean core with no external packages, a full build finishes in a few seconds.
 
 ```sh
 lake build
 lake env lean SqlScorecard/AxiomsCheck.lean
+python3 -m unittest discover -s tests -v
 ```
 
 The axiom audit confirms that every theorem depends at most on constructive core Lean axioms (`propext`, and `Quot.sound` in `rule05_sound_when_total`), with zero `sorryAx` and zero `Classical.choice`.
