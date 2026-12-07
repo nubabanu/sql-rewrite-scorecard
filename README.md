@@ -2,6 +2,7 @@
 
 <p>
   <a href="https://github.com/zuhalsicim/sql-rewrite-scorecard/actions/workflows/ci.yml"><img src="https://github.com/zuhalsicim/sql-rewrite-scorecard/actions/workflows/ci.yml/badge.svg" alt="CI"></a>
+  <a href="https://doi.org/10.5281/zenodo.24952532"><img src="https://zenodo.org/badge/DOI/10.5281/zenodo.24952532.svg" alt="DOI"></a>
   <a href="lean-toolchain"><img src="https://img.shields.io/badge/Lean-4.36.0-1B6B73.svg" alt="Lean 4.36.0"></a>
   <a href="SqlScorecard/AxiomsCheck.lean"><img src="https://img.shields.io/badge/sorry-0-1B6B73.svg" alt="0 sorry"></a>
   <a href="https://zuhalsicimkaradavut.com/sql-null/"><img src="https://img.shields.io/badge/Author-zuhalsicimkaradavut.com-2C3E50.svg" alt="zuhalsicimkaradavut.com"></a>
@@ -34,7 +35,7 @@ Full tables and reproducible queries are in [OPTIMIZER_AUDIT.md](OPTIMIZER_AUDIT
 
 - **SQLite3 3.54.1 and DuckDB 2.0.1 match the Lean 4 Kleene 3VL theorems 10/10:** Every counterexample diverges as predicted, every gated theorem matches once its constraint holds, and Rule 6 exhibits the exact `WHERE` vs raw 3VL `SELECT` split.
 - **`sqlglot 30.38.0` preserves semantics 10/10 on the standalone rules under nullable schemas:** Its passes guard `NOT IN (SELECT ...)`, `LEFT JOIN ... WHERE`, `IN`/`NOT IN` with `NULL`, `COALESCE` arithmetic, and self-equality.
-- **Real outer-join `NOT NULL` bug found in `sqlglot 30.38.0` (8/8 boundary flips in both DuckDB and SQLite3):** When a schema declares base table columns as `NOT NULL` (`nullable=False`), `sqlglot/optimizer/annotate_types.py:555` marks those columns `meta["nonnull"] = True` without clearing that metadata on the `NULL`-producing side of `LEFT`, `RIGHT`, or `FULL OUTER JOIN`s. Downstream `simplify` passes (`remove_complements`, `absorb_and_eliminate`, `_simplify_comparison`, and `propagate_constants`) then drop `WHERE` filters or fold `NULL`-yielding expressions to `FALSE`, silently altering query output on unmatched outer-join rows across `duckdb`, `sqlite`, and `postgres` dialects.
+- **Real outer-join `NOT NULL` bug found in `sqlglot 30.38.0` (8/8 boundary flips in both DuckDB and SQLite3):** When a schema declares base table columns as `NOT NULL` (`nullable=False`), `sqlglot/optimizer/annotate_types.py:555` marks those columns `meta["nonnull"] = True` without clearing that metadata on the `NULL`-producing side of `LEFT`, `RIGHT`, or `FULL OUTER JOIN`s. Downstream `simplify` passes (`remove_complements`, `absorb_and_eliminate`, `_simplify_comparison`, and `propagate_constants`) then drop `WHERE` filters or fold `NULL`-yielding expressions to `FALSE`, silently altering query output on unmatched outer-join rows across `duckdb`, `sqlite`, and `postgres` dialects. Reported upstream in [tobymao/sqlglot#9542](https://github.com/tobymao/sqlglot/issues/9542) with a tested reference fix branch at [zuhalsicim/sqlglot@fix/outer-join-nonnull](https://github.com/zuhalsicim/sqlglot/tree/fix/outer-join-nonnull).
 
 ## Build and Verify
 
@@ -47,6 +48,10 @@ python3 -m unittest discover -s tests -v
 ```
 
 The axiom audit confirms that every theorem depends at most on constructive core Lean axioms (`propext`, and `Quot.sound` in `rule05_sound_when_total`), with zero `sorryAx` and zero `Classical.choice`.
+
+## Citation
+
+Metadata is provided in [CITATION.cff](CITATION.cff) (DOI: [10.5281/zenodo.24952532](https://doi.org/10.5281/zenodo.24952532)).
 
 ## Author
 

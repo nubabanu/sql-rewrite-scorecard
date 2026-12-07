@@ -9,6 +9,7 @@ authors:
     website: "https://zuhalsicimkaradavut.com"
 version: "0.1.0"
 date-released: "2026-12-07"
+doi: "10.5281/zenodo.24952532"
 license: "MIT"
 repository-code: "https://github.com/zuhalsicim/sql-rewrite-scorecard"
 url: "https://zuhalsicimkaradavut.com/sql-null/"
