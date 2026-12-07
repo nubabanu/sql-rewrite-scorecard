@@ -1,0 +1,54 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  verify:
+    name: Verify Lean 4.36.0 proofs
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+
+      - name: Install elan and Lean toolchain
+        shell: bash
+        run: |
+          set -euo pipefail
+          TOOLCHAIN="$(tr -d '\r\n' < lean-toolchain)"
+          curl -sSf https://raw.githubusercontent.com/leanprover/elan/master/elan-init.sh \
+            | sh -s -- -y --default-toolchain "${TOOLCHAIN}"
+          echo "$HOME/.elan/bin" >> "$GITHUB_PATH"
+
+      - name: Build Lean library
+        shell: bash
+        run: |
+          set -euo pipefail
+          lean --version
+          lake build
+
+      - name: Audit constructive axioms (0 sorry, 0 Classical.choice)
+        shell: bash
+        run: |
+          set -euo pipefail
+          AXIOMS_OUT="$(lake env lean SqlScorecard/AxiomsCheck.lean 2>&1)"
+          printf '%s\n' "${AXIOMS_OUT}"
+          if printf '%s\n' "${AXIOMS_OUT}" | grep -Eq 'sorryAx|Classical\.choice'; then
+            echo "Forbidden axiom detected in AxiomsCheck output."
+            exit 1
+          fi
+          if printf '%s\n' "${AXIOMS_OUT}" | grep -Eq '(^|: )error:'; then
+            echo "Lean reported an error while auditing AxiomsCheck.lean."
+            exit 1
+          fi
+          THEOREM_COUNT="$(printf '%s\n' "${AXIOMS_OUT}" | grep -Ec "^'SqlScorecard\.rule" || true)"
+          echo "Verified ${THEOREM_COUNT} constructive scorecard theorems with 0 sorryAx and 0 Classical.choice."
+          if [ "${THEOREM_COUNT}" -lt 25 ]; then
+            echo "Expected at least 25 theorem axiom reports, got ${THEOREM_COUNT}."
+            exit 1
+          fi

@@ -1,0 +1,22 @@
+# 10-Rule SQL Rewrite Soundness Scorecard
+
+Every row below corresponds to machine-checked Lean 4.36.0 theorems in [SqlScorecard/Rules.lean](SqlScorecard/Rules.lean), built on the Kleene three-valued logic semantics in [SqlScorecard/ThreeValued.lean](SqlScorecard/ThreeValued.lean) and audited constructively in [SqlScorecard/AxiomsCheck.lean](SqlScorecard/AxiomsCheck.lean).
+
+| # | Rewrite Rule | 3VL Verdict | Counterexample | Required Schema or Query Gate | Lean Theorems |
+| :---: | :--- | :--- | :--- | :--- | :--- |
+| 1 | `x NOT IN (SELECT y FROM R)` to `NOT EXISTS (SELECT 1 FROM R WHERE R.y = x)` | Unsound on nullable columns | `L = [1, 2, 3]`, `R = [2, NULL]` gives `[]` vs `[1, 3]`; also `L = [NULL]`, `R = [2]` gives `[]` vs `[NULL]` | Both outer column `x` and subquery column `R.y` must be `NOT NULL` | `rule01_unsound_nullable`, `rule01_unsound_outer_null`, `rule01_sound_not_null` |
+| 2 | `COUNT(*)` to `COUNT(col)` | Unsound on nullable column | `[1, NULL, 3]` gives `3` vs `2` | Column `col` must be `NOT NULL` | `rule02_unsound_nullable`, `rule02_sound_not_null` |
+| 3 | `x <> c` to `NOT (x = c)` | Universally sound (full 3VL) | None | None (holds for all `Option Int` including `NULL`) | `rule03_sound_always`, `rule03_sound_where` |
+| 4 | `WHERE x = c OR x <> c` to `WHERE TRUE` | Unsound on nullable operands | `x = NULL`, `c = 5` gives `UNKNOWN` (dropped) vs `TRUE` (kept) | Both `x` and `c` must be `NOT NULL` | `rule04_unsound_nullable`, `rule04_sound_not_null`, `rule04_sound_not_null_where` |
+| 5 | `LEFT JOIN R ON L.key = R.key WHERE R.val = c` to `LEFT JOIN R ON L.key = R.key AND R.val = c` | Unsound on outer joins | `L = [(1, 10), (2, 20)]`, `R = [(10, 99)]`, `c = 99` gives 1 row vs 2 rows (`(2, 20)` padded with `NULL`) | Every left row must match a right row satisfying both `L.key = R.key` and `R.val = c` | `rule05_unsound_outer_join`, `rule05_sound_when_total` |
+| 6 | `WHERE x IN (a, NULL)` to `WHERE x = a` | Sound in `WHERE` only (unsound as raw 3VL expression) | Under `WHERE`: none. As raw 3VL: `x = 1`, `a = 2` gives `UNKNOWN` vs `FALSE` | Must stay in positive `WHERE` position (no enclosing `NOT`) | `rule06_sound_in_where`, `rule06_unsound_as_3vl` |
+| 7 | `WHERE x NOT IN (a, NULL)` to `WHERE x <> a` | Unsound (with `NULL` in list, `NOT IN` drops every row) | `x = 1`, `a = 2` gives `FALSE` (dropped) vs `TRUE` (kept) | The `NOT IN` list must contain no `NULL` element | `rule07_not_in_with_null_always_false`, `rule07_unsound_nullable`, `rule07_sound_without_null` |
+| 8 | `x BETWEEN a AND b` to `NOT (x < a OR x > b)` | Universally sound (full 3VL) | None | None (holds for all `Option Int` including `NULL` bounds) | `rule08_sound_always`, `rule08_sound_where` |
+| 9 | `COALESCE(x, 0) + y` to `COALESCE(x + y, 0)` | Unsound on nullable operands | `x = NULL`, `y = 3` gives `3` vs `0`; `x = 5`, `y = NULL` gives `NULL` vs `0` | Both `x` and `y` must be `NOT NULL` | `rule09_unsound_nullable`, `rule09_unsound_second_null`, `rule09_sound_not_null` |
+| 10 | `WHERE x = x` to `WHERE TRUE` | Unsound on nullable column | `x = NULL` gives `UNKNOWN` (dropped) vs `TRUE` (kept) | Column `x` must be `NOT NULL` | `rule10_unsound_nullable`, `rule10_sound_not_null`, `rule10_sound_not_null_where` |
+
+## Key Subtle Findings
+
+1. **Rule 1 requires two `NOT NULL` gates:** Even when the subquery column `R.y` is `NOT NULL`, a `NULL` in the outer column `L.x` breaks the rewrite (`rule01_unsound_outer_null`).
+2. **Rules 6 and 7 form an exact polarity pair:** Dropping `NULL` from `x IN (a, NULL)` changes `FALSE` to `UNKNOWN` in three-valued logic (`rule06_unsound_as_3vl`). Inside a positive `WHERE` clause, `whereAccepts` maps both `FALSE` and `UNKNOWN` to `false`, so Rule 6 holds (`rule06_sound_in_where`). Wrapping the same expression in `NOT` flips `FALSE` to `TRUE` while leaving `UNKNOWN` as `UNKNOWN`, causing Rule 7 to fail on every non-matching row (`rule07_not_in_with_null_always_false`).
+3. **Kleene De Morgan preserves `BETWEEN`:** Rule 8 (`rule08_sound_always`) holds as a full three-valued identity even when one bound is `NULL` and the other bound is violated (`5 BETWEEN 10 AND NULL` is `FALSE AND UNKNOWN = FALSE`, matching `NOT (5 < 10 OR 5 > NULL) = NOT (TRUE OR UNKNOWN) = FALSE`).

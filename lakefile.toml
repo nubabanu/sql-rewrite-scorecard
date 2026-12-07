@@ -1,0 +1,6 @@
+name = "sql-rewrite-scorecard"
+version = "0.1.0"
+defaultTargets = ["SqlScorecard"]
+
+[[lean_lib]]
+name = "SqlScorecard"

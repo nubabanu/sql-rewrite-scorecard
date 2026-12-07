@@ -1,0 +1,44 @@
+import SqlScorecard.Rules
+
+/-
+# Constructive Axiom Audit
+
+Prints the exact axiom dependencies for every theorem in the 10-rule scorecard.
+Zero `sorryAx` and zero `Classical.choice` must appear.
+-/
+open SqlScorecard
+
+#print axioms rule01_unsound_nullable
+#print axioms rule01_unsound_outer_null
+#print axioms rule01_sound_not_null
+
+#print axioms rule02_unsound_nullable
+#print axioms rule02_sound_not_null
+
+#print axioms rule03_sound_always
+#print axioms rule03_sound_where
+
+#print axioms rule04_unsound_nullable
+#print axioms rule04_sound_not_null
+#print axioms rule04_sound_not_null_where
+
+#print axioms rule05_unsound_outer_join
+#print axioms rule05_sound_when_total
+
+#print axioms rule06_sound_in_where
+#print axioms rule06_unsound_as_3vl
+
+#print axioms rule07_not_in_with_null_always_false
+#print axioms rule07_unsound_nullable
+#print axioms rule07_sound_without_null
+
+#print axioms rule08_sound_always
+#print axioms rule08_sound_where
+
+#print axioms rule09_unsound_nullable
+#print axioms rule09_unsound_second_null
+#print axioms rule09_sound_not_null
+
+#print axioms rule10_unsound_nullable
+#print axioms rule10_sound_not_null
+#print axioms rule10_sound_not_null_where

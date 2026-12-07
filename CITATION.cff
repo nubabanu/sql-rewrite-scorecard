@@ -1,0 +1,22 @@
+cff-version: 1.2.0
+title: "SQL Rewrite Soundness Scorecard: Constructive Lean 4 Verification of 10 SQL Rewrites under Kleene Three-Valued Logic"
+message: "If you use this verification suite or scorecard in your work, please cite it using the metadata below."
+type: software
+authors:
+  - family-names: "Sicim Karadavut"
+    given-names: "Zuhal"
+    orcid: "https://orcid.org/0009-0008-0228-3282"
+    website: "https://zuhalsicimkaradavut.com"
+version: "0.1.0"
+date-released: "2026-12-07"
+license: "MIT"
+repository-code: "https://github.com/zuhalsicim/sql-rewrite-scorecard"
+url: "https://zuhalsicimkaradavut.com/sql-null/"
+keywords:
+  - Lean 4
+  - SQL
+  - formal verification
+  - Kleene three-valued logic
+  - query optimization
+  - database theory
+abstract: "A standalone, constructive Lean 4.36.0 formalization of Kleene strong three-valued logic and SQL operators, providing machine-checked soundness proofs, counterexamples, and required schema gates for 10 SQL query rewrite rules with zero sorry and zero Classical.choice."
