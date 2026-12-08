@@ -22,6 +22,7 @@ Every soundness proof and counterexample in this repository is checked construct
 - [SCORECARD.md](SCORECARD.md): Full 10-rule summary table with verdicts, concrete counterexamples, required schema gates, and Lean theorem names.
 - [OPTIMIZER_AUDIT.md](OPTIMIZER_AUDIT.md): Empirical execution audit against real SQLite3 3.54.1, DuckDB 2.0.1, and `sqlglot 30.38.0` (`sqlglot.optimizer.optimize`), backed by [optimizer_audit.py](optimizer_audit.py) and [results/optimizer_audit.json](results/optimizer_audit.json).
 - [tests/test_sqlite_oracle.py](tests/test_sqlite_oracle.py): Zero-dependency Python `sqlite3` oracle test suite verifying all 10 Lean 4 counterexamples and soundness theorems in CI.
+- [schema_gate.py](schema_gate.py): Rejects Rule 1 (`NOT IN` to `NOT EXISTS`) unless `PRAGMA table_info` reports `NOT NULL` on both the outer column and the subquery column. [tests/test_schema_gate.py](tests/test_schema_gate.py) checks the two counterexamples in [SCORECARD.md](SCORECARD.md): `R` contains `NULL`, and the outer column is `NULL` while `R.y` is `NOT NULL`.
 
 ## Scorecard Summary
 
