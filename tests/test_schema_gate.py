@@ -80,6 +80,56 @@ class TestRule1SchemaGate(unittest.TestCase):
         finally:
             conn.close()
 
+    def test_keyword_table_and_case_insensitive_column_names(self) -> None:
+        conn = _load(
+            [
+                'CREATE TABLE "select" (X INT NOT NULL);',
+                'INSERT INTO "select" VALUES (1), (2);',
+                'CREATE TABLE "from" (Y INT NOT NULL);',
+                'INSERT INTO "from" VALUES (2);',
+            ]
+        )
+        try:
+            decision = allow_not_in_to_not_exists(conn, "select", "x", "from", "y")
+            self.assertTrue(decision.allowed)
+        finally:
+            conn.close()
+
+    def test_mismatched_collation_is_rejected_and_diverges(self) -> None:
+        conn = _load(
+            [
+                "CREATE TABLE l (x TEXT COLLATE BINARY NOT NULL);",
+                "INSERT INTO l VALUES ('a');",
+                "CREATE TABLE r (y TEXT COLLATE NOCASE NOT NULL);",
+                "INSERT INTO r VALUES ('A');",
+            ]
+        )
+        try:
+            decision = allow_not_in_to_not_exists(conn, "l", "x", "r", "y")
+            self.assertFalse(decision.allowed)
+            self.assertIn("collation", decision.reason.lower())
+            self.assertEqual(_rows(conn, NOT_IN), [("a",)])
+            self.assertEqual(_rows(conn, NOT_EXISTS), [])
+        finally:
+            conn.close()
+
+    def test_matching_nondefault_collation_is_allowed_and_matches(self) -> None:
+        conn = _load(
+            [
+                "CREATE TABLE l (x TEXT COLLATE nocase NOT NULL);",
+                "INSERT INTO l VALUES ('a'), ('b');",
+                "CREATE TABLE r (y TEXT COLLATE NOCASE NOT NULL);",
+                "INSERT INTO r VALUES ('A');",
+            ]
+        )
+        try:
+            decision = allow_not_in_to_not_exists(conn, "l", "x", "r", "y")
+            self.assertTrue(decision.allowed)
+            self.assertEqual(_rows(conn, NOT_IN), _rows(conn, NOT_EXISTS))
+            self.assertEqual(_rows(conn, NOT_IN), [("b",)])
+        finally:
+            conn.close()
+
 
 if __name__ == "__main__":
     unittest.main()
