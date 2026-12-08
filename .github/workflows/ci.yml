@@ -59,3 +59,20 @@ jobs:
           set -euo pipefail
           python3 --version
           python3 -m unittest discover -s tests -v
+
+  python-gates:
+    name: Dead code and duplication
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
+        with:
+          python-version: "3.12"
+      - name: Lint, dead code, and duplicated blocks
+        run: |
+          pip install ruff==0.17.6 vulture==2.16 pylint==3.3.7
+          ruff check .
+          vulture
+          pylint --disable=all --enable=duplicate-code --fail-on=R0801 --min-similarity-lines=8 optimizer_audit.py schema_gate.py
