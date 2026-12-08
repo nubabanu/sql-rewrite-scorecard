@@ -60,4 +60,4 @@ Zuhal Sicim Karadavut ([zuhalsicimkaradavut.com](https://zuhalsicimkaradavut.com
 
 ## License
 
-MIT License. Copyright (c) 2026 Zuhal Karadavut.
+Apache License 2.0. Copyright (c) 2026 Zuhal Karadavut.
