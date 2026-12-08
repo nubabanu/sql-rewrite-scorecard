@@ -381,6 +381,47 @@ def _check_query_outer_join(
     return None
 
 
+def _check_not_in_subquery(
+    query: str, inner_table: str, inner_column: str
+) -> GateDecision | None:
+    """Block when the NOT IN subquery null-extends the inner column's table."""
+    try:
+        tokens = _tokenize_sql(query)
+    except ValueError as exc:
+        return GateDecision(
+            False,
+            f"Blocked: could not parse the NOT IN subquery ({exc}).",
+        )
+    table_key = inner_table.lower()
+    i = 0
+    while i < len(tokens):
+        if (
+            _is_word(tokens, i, "NOT")
+            and i + 2 < len(tokens)
+            and _is_word(tokens, i + 1, "IN")
+            and _is_punct(tokens, i + 2, "(")
+        ):
+            close_idx = _find_matching_paren(tokens, i + 2)
+            inner = tokens[i + 3 : close_idx]
+            if inner and _is_word(inner, 0, "SELECT", "WITH"):
+                try:
+                    node = _analyze_query_tokens(inner)
+                except ValueError as exc:
+                    return GateDecision(
+                        False,
+                        f"Blocked: could not parse the NOT IN subquery ({exc}).",
+                    )
+                if any(tbl == table_key or als == table_key for tbl, als in node.null_extended):
+                    return GateDecision(
+                        False,
+                        f"Blocked: {inner_table}.{inner_column} can be null-extended by an outer join "
+                        "inside the subquery; NOT IN to NOT EXISTS is unsound under SQL three-valued logic.",
+                    )
+            i = close_idx
+        i += 1
+    return None
+
+
 def allow_not_in_to_not_exists(
     conn: sqlite3.Connection,
     outer_table: str,
@@ -432,6 +473,9 @@ def allow_not_in_to_not_exists(
         )
         if outer_join_block is not None:
             return outer_join_block
+        inner_block = _check_not_in_subquery(query, inner_table, inner_column)
+        if inner_block is not None:
+            return inner_block
     outer_collation = _column_collation(conn, outer_table, outer_column)
     inner_collation = _column_collation(conn, inner_table, inner_column)
     if outer_collation is None or inner_collation is None:

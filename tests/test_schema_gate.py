@@ -328,6 +328,34 @@ class TestRule1SchemaGate(unittest.TestCase):
         finally:
             conn.close()
 
+    def test_left_join_inside_the_not_in_subquery_is_rejected(self) -> None:
+        conn = _load(
+            [
+                "CREATE TABLE l (id INT NOT NULL, x INT NOT NULL);",
+                "CREATE TABLE r (id INT NOT NULL);",
+                "CREATE TABLE s (id INT NOT NULL, y INT NOT NULL);",
+                "INSERT INTO l VALUES (1, 1), (2, 2), (3, 3);",
+                "INSERT INTO r VALUES (1), (2);",
+                "INSERT INTO s VALUES (1, 1);",
+            ]
+        )
+        not_in = (
+            "SELECT l.id FROM l WHERE l.x NOT IN ("
+            "SELECT s.y FROM r LEFT JOIN s ON r.id = s.id)"
+        )
+        not_exists = (
+            "SELECT l.id FROM l WHERE NOT EXISTS ("
+            "SELECT 1 FROM r LEFT JOIN s ON r.id = s.id WHERE s.y = l.x)"
+        )
+        try:
+            decision = allow_not_in_to_not_exists(conn, "l", "x", "s", "y", query=not_in)
+            self.assertFalse(decision.allowed)
+            self.assertIn("subquery", decision.reason.lower())
+            self.assertEqual(_rows(conn, not_in), [])
+            self.assertEqual(_rows(conn, not_exists), [(2,), (3,)])
+        finally:
+            conn.close()
+
 
 if __name__ == "__main__":
     unittest.main()
